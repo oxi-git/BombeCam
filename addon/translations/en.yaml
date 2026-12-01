@@ -69,3 +69,6 @@ configuration:
   lan_ip:
     name: Address for other devices
     description: The machine's LAN address, for example 192.168.1.12. Stream links handed to Home Assistant and NVRs use it. Empty keeps them on 127.0.0.1, which only this machine can reach.
+  allowed_hosts:
+    name: Extra hostnames
+    description: Comma-separated names the gateway answers to, for example bombecam.home.arpa. The gateway only knows localhost and IP addresses, so any other name needs to be listed here or the page answers "forbidden_host".

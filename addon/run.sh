@@ -66,6 +66,7 @@ CAMERA_MAC="$(json_option camera_mac "")"
 OSAIO_REGION="$(json_option region "")"
 BLOCK_STREAM_SETUP="$(json_bool block_stream_setup false)"
 LAN_IP="$(json_option lan_ip "")"
+ALLOWED_HOSTS="$(json_option allowed_hosts "")"
 
 CONFIG=/opt/bombecam/mediamtx.yml
 if [ "$(json_bool recording_enabled true)" = "1" ]; then
@@ -145,6 +146,14 @@ export BOMBECAM_RECORDINGS_RETENTION_DAYS="$RETENTION_DAYS"
 # persistent /data folder instead of the home directory.
 export BOMBECAM_PROFILE_PATH=/data/bombecam/profile.enc
 export BOMBECAM_PROFILE_KEY_FILE=/data/bombecam/profile.key
+
+# The gateway rejects any Host header it does not recognise (a DNS-rebinding
+# guard), and only knows the loopback names plus IP literals. Reaching it by
+# name, for example http://bombecam.home.arpa/, needs the name listed here or
+# every page answers forbidden_host.
+if [ -n "$ALLOWED_HOSTS" ]; then
+    export BOMBECAM_ALLOWED_HOSTS="$ALLOWED_HOSTS"
+fi
 
 # Stream addresses handed to other devices must name the machine, not
 # 127.0.0.1: an NVR or a Home Assistant pane cannot reach the add-on's

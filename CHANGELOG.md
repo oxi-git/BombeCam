@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 — 2026-12-01
+
+**Add-on**
+- **Reaching the gateway by name no longer answers `forbidden_host`.** The gateway rejects any `Host` header it does not recognise, as a DNS-rebinding guard, and of its own it only knows `localhost`, `127.0.0.1` and IP literals. The compose stack passed the extra names through `BOMBECAM_ALLOWED_HOSTS`; the add-on had no equivalent, so `http://bombecam.home.arpa/` was refused with `{"error":"forbidden_host"}`. The new **Extra hostnames** option feeds that variable. Names work with and without the port, IP literals keep working unlisted, and unknown names are still refused.
+
 ## 1.2.0 — 2026-12-01
 
 **Add-on**

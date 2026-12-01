@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.2.0"
+version: "1.2.1"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
@@ -47,6 +47,7 @@ options:
   region: ""
   block_stream_setup: false
   lan_ip: ""
+  allowed_hosts: ""
 schema:
   admin_name: str
   admin_password: password
@@ -71,3 +72,4 @@ schema:
   region: list(|us|eu)
   block_stream_setup: bool
   lan_ip: str
+  allowed_hosts: str

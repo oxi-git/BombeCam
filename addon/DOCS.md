@@ -50,6 +50,7 @@ Opzioni principali, tutte nuovamente modificabili dopo l'installazione:
 | Regione Osaio (firewall) | Quali server Osaio il firewall lascia raggiungere. Vuoto usa la regione predefinita. |
 | Blocca anche l'avvio dello stream | Impedisce alla telecamera di raggiungere il server di stream-setup di Osaio. Quasi tutte poi non riescono ad avviare lo stream locale: lascialo spento. |
 | Indirizzo per gli altri dispositivi | L'indirizzo LAN di questa macchina, per esempio `192.168.1.12`. I link agli stream dati a Home Assistant e agli NVR lo usano. Vuoto li lascia su `127.0.0.1`, raggiungibile solo da qui. |
+| Nomi aggiuntivi | Nomi separati da virgola a cui il gateway risponde, per esempio `bombecam.home.arpa`. Vedi [Aprire la pagina con un nome](#aprire-la-pagina-con-un-nome). |
 
 ## Blocco del video nel cloud
 
@@ -75,6 +76,26 @@ parte lo stesso: il resto funziona, senza blocco.
 
 La verifica del firewall è nella pagina **Firewall** del gateway, che dice se
 le regole sono applicate e su quale backend.
+
+## Aprire la pagina con un nome
+
+Il gateway rifiuta le richieste il cui `Host` non riconosce, come difesa contro
+il DNS rebinding. Di suo conosce solo `localhost`, `127.0.0.1` e i letterali IP:
+se apri `http://bombecam.home.arpa/` senza dirglielo, la pagina risponde
+
+```json
+{"error":"forbidden_host","message":"Host header rejected by local security boundary"}
+```
+
+In **Nomi aggiuntivi** elenca i nomi che usi, separati da virgola:
+
+```
+bombecam.home.arpa
+```
+
+Il nome funziona sia con sia senza la porta. Gli indirizzi IP continuano a
+funzionare senza essere elencati, e i nomi non elencati restano rifiutati:
+l'opzione allarga la lista, non disattiva il controllo.
 
 ## Aggiornare senza SSH
 
