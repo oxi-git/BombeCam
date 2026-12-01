@@ -73,3 +73,33 @@ func TestDetectHostCountryGivesUpOnUnknownZone(t *testing.T) {
 		t.Errorf("detectHostCountry() = %q; want no guess for TZ=UTC", got)
 	}
 }
+
+// The add-on drops a bad OSAIO_COUNTRY before starting the gateway, so the
+// start-up receives nothing at all. That must not stop the sign-in: the value
+// is inferred and the login runs.
+func TestResolveStartupCountryFillsInAMissingValue(t *testing.T) {
+	t.Setenv("OSAIO_COUNTRY", "")
+	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("TZ", "Europe/Rome")
+	if got := resolveStartupCountry(""); got != "39" {
+		t.Errorf("resolveStartupCountry(\"\") = %q; want 39 from TZ", got)
+	}
+}
+
+// A region in the option is replaced, not passed on.
+func TestResolveStartupCountryReplacesARegion(t *testing.T) {
+	t.Setenv("LANG", "it_IT.UTF-8")
+	if got := resolveStartupCountry("eu"); got != "39" {
+		t.Errorf("resolveStartupCountry(\"eu\") = %q; want 39", got)
+	}
+}
+
+// A real calling code is kept exactly as given.
+func TestResolveStartupCountryKeepsAValidCode(t *testing.T) {
+	t.Setenv("LANG", "it_IT.UTF-8")
+	if got := resolveStartupCountry("+44"); got != "44" {
+		t.Errorf("resolveStartupCountry(\"+44\") = %q; want 44", got)
+	}
+}

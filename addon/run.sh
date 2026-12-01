@@ -125,19 +125,11 @@ spawn mediamtx /usr/local/bin/mediamtx "$CONFIG"
 sleep 1
 
 # OSAIO_COUNTRY is the account's telephone calling code (39, 1, 44...), not
-# the Osaio region in the `region` option: the gateway rejects anything else
-# and the sign-in fails. Pass it only when it looks like a calling code, so a
-# region typed into the wrong box falls back to the gateway's own detection
-# instead of breaking the login.
-if printf '%s' "$OSAIO_COUNTRY" | grep -Eq '^\+?[1-9][0-9]{0,2}$'; then
-    export OSAIO_COUNTRY
-else
-    if [ -n "$OSAIO_COUNTRY" ]; then
-        echo "[addon] osaio_country='$OSAIO_COUNTRY' is not a calling code; ignoring it and letting the gateway detect the account country"
-    fi
-    unset OSAIO_COUNTRY
-fi
-export OSAIO_EMAIL OSAIO_PASSWORD OSAIO_ENROLLED
+# the Osaio region in the `region` option. It is passed on as configured: the
+# gateway treats a value that is not a calling code as unknown and infers the
+# country from the host, so a region in the wrong box no longer blocks the
+# sign-in, and filtering it here only hid the value it could report on.
+export OSAIO_EMAIL OSAIO_PASSWORD OSAIO_COUNTRY OSAIO_ENROLLED
 export CAMERA_IP CAMERA_SUBNET
 export OSAIO_HTTP="${HTTP_BIND}:${HTTP_PORT}"
 export BOMBECAM_ADMIN_NAME="$ADMIN_NAME"

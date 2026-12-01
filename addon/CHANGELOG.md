@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5 — 2026-12-01
+
+**Gateway**
+- **The start-up no longer gives up silently when the country option is empty.** 1.2.4 taught the add-on to drop a value that is not a calling code before starting the gateway, so an installation configured with `eu` reached the gateway with no country at all. Both start-up paths treated a missing country as a reason to return without trying the sign-in and without saying anything, which left the log ending at `successfully loaded profile` and the page reporting a rejected sign-in. The country is now resolved once, at start-up: a valid calling code is kept, and anything else is replaced by what the host can infer from the locale or `TZ`. It is logged either way, so a start that cannot sign in says why.
+
 ## 1.2.4 — 2026-12-01
 
 **Gateway**

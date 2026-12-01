@@ -135,6 +135,12 @@ func runGatewayStartup(sm *SessionManager, stm *StreamManager, email, password, 
 		runGatewayStartupSafely(sm, stm, email, password, country, enrolledF, deviceSel, httpAddr)
 	}
 
+	// The country is the account's calling code. Anything else (a region, an
+	// empty box, the add-on filtering a bad value out) is not an error on its
+	// own: the host can usually name the country. Resolving here also keeps
+	// the sign-in from stopping silently when the option is empty.
+	country = resolveStartupCountry(country)
+
 	if !hasProfile {
 		// First-run mode
 		fmt.Printf("[profile] no encrypted profile found at %s (first-run mode active)\n", profilePath)

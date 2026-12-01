@@ -16,6 +16,26 @@ func normalizedCountry(value string) (string, bool) {
 	return value, countryCodeFormat.MatchString(value)
 }
 
+// resolveStartupCountry turns the configured country into a calling code the
+// sign-in can use. A valid code is kept; anything else (a region such as "eu",
+// an empty value, or nothing at all because the add-on dropped it) is replaced
+// by what the host can infer, so an unattended start still signs in instead of
+// stopping before it tries.
+func resolveStartupCountry(configured string) string {
+	if country, ok := normalizedCountry(configured); ok {
+		return country
+	}
+	if detected := detectHostCountry(); detected != "" {
+		if strings.TrimSpace(configured) != "" {
+			fmt.Printf("[session] country %q is not a calling code; using %s inferred from the host\n", configured, detected)
+		} else {
+			fmt.Printf("[session] no account country configured; using %s inferred from the host\n", detected)
+		}
+		return detected
+	}
+	return strings.TrimSpace(configured)
+}
+
 func resolveAccountCountry(explicit, email string, saved *profile.Profile, sm *SessionManager) (string, error) {
 	if strings.TrimSpace(explicit) != "" {
 		if country, ok := normalizedCountry(explicit); ok {
