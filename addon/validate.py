@@ -330,6 +330,24 @@ def check_repository() -> None:
     )
 
 
+def check_changelog() -> None:
+    # The app store shows addon/CHANGELOG.md next to the app, not the file in
+    # the repository root, so the add-on folder needs a real copy: the
+    # Supervisor reads the repository over HTTP, where a symlink can arrive as
+    # its target path instead of the text.
+    added = ADDON / "CHANGELOG.md"
+    root = ROOT / "CHANGELOG.md"
+    if not added.is_file():
+        problems.append("addon/CHANGELOG.md: missing; the app store shows this one, not the root file")
+        return
+    check(not added.is_symlink(), "addon/CHANGELOG.md: must be a real file, not a symlink")
+    if root.is_file():
+        check(
+            added.read_bytes() == root.read_bytes(),
+            "addon/CHANGELOG.md: differs from CHANGELOG.md; copy the root file over it",
+        )
+
+
 def main() -> int:
     config = check_config()
     if config:
@@ -337,6 +355,7 @@ def main() -> int:
         check_run_script(config)
     check_dockerfile()
     check_repository()
+    check_changelog()
 
     if problems:
         for problem in problems:

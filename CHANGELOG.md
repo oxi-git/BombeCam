@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 — 2026-12-01
+
+**Add-on**
+- **The image carries the Osaio server key and app ID again.** The release workflow passed `OSAIO_SERVER_KEY` and `OSAIO_APP_ID` to the build, but neither secret existed in the repository, so both arrived empty, `tools/setup -ldflags` returned no flags, and the gateway shipped with no keys baked in. It then asked for them on the web page and would not sign in to Osaio until they were typed in, which is why the configuration options alone never brought the cameras up. With the secrets in place the keys are built into the binary and only the Osaio email and password are needed.
+
 ## 1.2.1 — 2026-12-01
 
 **Add-on**
