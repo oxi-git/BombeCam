@@ -88,7 +88,9 @@ func detectHostCountry() string {
 		if country, ok := normalizedCountry(envC); ok {
 			return country
 		}
-		return ""
+		// A wrong value in the environment is not a reason to give up: the
+		// add-on lets an operator put a region in the wrong box, and the
+		// locale below can still name the country.
 	}
 	for _, envKey := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		v := strings.TrimSpace(os.Getenv(envKey))
@@ -107,26 +109,46 @@ func detectHostCountry() string {
 			}
 		}
 		region = strings.ToUpper(strings.TrimSpace(region))
-		switch region {
-		case "US", "CA":
-			return "1"
-		case "GB", "UK":
-			return "44"
-		case "FR":
-			return "33"
-		case "DE":
-			return "49"
-		case "ES":
-			return "34"
-		case "IT":
-			return "39"
-		case "JP":
-			return "81"
-		case "CN":
-			return "86"
-		case "AU":
-			return "61"
+		if code := callingCodeForRegion(region); code != "" {
+			return code
 		}
+	}
+	// A container often has no locale at all, while TZ is set (the add-on
+	// gets TZ=Europe/Rome from Home Assistant). The zone still names a
+	// country, so it is the last resort before reporting the code unknown.
+	if zone := strings.TrimSpace(os.Getenv("TZ")); zone != "" {
+		if idx := strings.LastIndex(zone, "/"); idx != -1 {
+			region := strings.ToUpper(zone[idx+1:])
+			if code := callingCodeForRegion(region); code != "" {
+				return code
+			}
+		}
+	}
+	return ""
+}
+
+// callingCodeForRegion maps a region code to the telephone calling code Osaio
+// wants. Only regions whose zone or locale name is unambiguous are listed.
+func callingCodeForRegion(region string) string {
+	switch region {
+	case "US", "CA":
+		return "1"
+	case "GB", "UK":
+		return "44"
+	case "FR":
+		return "33"
+	case "DE":
+		return "49"
+	case "ES":
+		return "34"
+	case "IT", "ROME", "MILAN":
+		return "39"
+	case "JP":
+		return "81"
+	case "CN":
+		return "86"
+	case "AU":
+		return "61"
 	}
 	return ""
 }

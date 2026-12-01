@@ -39,7 +39,7 @@ Opzioni principali, tutte nuovamente modificabili dopo l'installazione:
 |---|---|
 | Nome / password amministratore | Crea l'account amministratore di BombeCam. Serve per l'integrazione Home Assistant. |
 | Email / password Osaio | Credenziali usate da BombeCam per scoprire e configurare le telecamere. |
-| Regione Osaio | Lascia vuoto se non sai quale scegliere. |
+| Prefisso del paese dell'account | Il prefisso telefonico del paese dove è registrato l'account Osaio, per esempio `39` o `44`. **Non è la regione**: con `eu` il login viene rifiutato. Lascia vuoto se non sei sicuro e il gateway lo ricava dal fuso orario. |
 | Telecamere da streammare | ID separati da virgola, presi dal discovery autenticato. Lascia vuoto per non avviare alcuno stream. |
 | Indirizzo e porta pagina/API | Lascia `0.0.0.0:8654` per permettere all'integrazione Home Assistant di raggiungere il gateway. |
 | Trasporto controlli (`cloud` / `mqtt`) | `cloud` è quello stabile. `mqtt` è sperimentale e richiede un broker Mosquitto locale. |

@@ -124,7 +124,20 @@ spawn mediamtx /usr/local/bin/mediamtx "$CONFIG"
 # the first camera start does not race the RTSP listener.
 sleep 1
 
-export OSAIO_EMAIL OSAIO_PASSWORD OSAIO_COUNTRY OSAIO_ENROLLED
+# OSAIO_COUNTRY is the account's telephone calling code (39, 1, 44...), not
+# the Osaio region in the `region` option: the gateway rejects anything else
+# and the sign-in fails. Pass it only when it looks like a calling code, so a
+# region typed into the wrong box falls back to the gateway's own detection
+# instead of breaking the login.
+if printf '%s' "$OSAIO_COUNTRY" | grep -Eq '^\+?[1-9][0-9]{0,2}$'; then
+    export OSAIO_COUNTRY
+else
+    if [ -n "$OSAIO_COUNTRY" ]; then
+        echo "[addon] osaio_country='$OSAIO_COUNTRY' is not a calling code; ignoring it and letting the gateway detect the account country"
+    fi
+    unset OSAIO_COUNTRY
+fi
+export OSAIO_EMAIL OSAIO_PASSWORD OSAIO_ENROLLED
 export CAMERA_IP CAMERA_SUBNET
 export OSAIO_HTTP="${HTTP_BIND}:${HTTP_PORT}"
 export BOMBECAM_ADMIN_NAME="$ADMIN_NAME"

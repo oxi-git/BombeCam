@@ -89,11 +89,18 @@ func (sm *SessionManager) Login(email, password string) error {
 	sm.email = email
 	country, validCountry := normalizedCountry(sm.country)
 	if !validCountry {
-		sm.status = SessionStatusCredentialsMissing
-		sm.lastError = "Account country calling code is required; correct it when signing in."
-		message := sm.lastError
-		sm.mu.Unlock()
-		return fmt.Errorf("%s", message)
+		// A region such as "eu" in the country option is a wrong value in the
+		// right place, not a reason to refuse the login: the host locale can
+		// still name the account's country.
+		country = detectHostCountry()
+		if country == "" {
+			sm.status = SessionStatusCredentialsMissing
+			sm.lastError = "Account country calling code is required; correct it when signing in."
+			message := sm.lastError
+			sm.mu.Unlock()
+			return fmt.Errorf("%s", message)
+		}
+		fmt.Printf("[session] country %q is not a calling code; using %s inferred from the host\n", sm.country, country)
 	}
 	sm.country = country
 	if sm.cloud != nil {

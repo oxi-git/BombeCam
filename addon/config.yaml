@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.2.3"
+version: "1.2.4"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
@@ -53,7 +53,10 @@ schema:
   admin_password: password
   osaio_email: email
   osaio_password: password
-  osaio_country: list(|us|eu)
+  # The account's telephone calling code (39, 44, 1...), NOT an Osaio region:
+  # the gateway validates it as ^[1-9][0-9]{0,2}$ and refuses to sign in
+  # otherwise. A list of regions here would only ever send "eu" and fail.
+  osaio_country: str
   osaio_enrolled: str
   camera_ip: str
   camera_subnet: str

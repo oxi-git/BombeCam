@@ -14,8 +14,8 @@ configuration:
   osaio_password:
     name: Password dell'account Osaio
   osaio_country:
-    name: Regione Osaio
-    description: Lascia vuoto se l'account usa la regione predefinita.
+    name: Prefisso del paese dell'account
+    description: Il prefisso telefonico del paese in cui è registrato l'account Osaio, per esempio 39 o 44, anche con il più davanti. Non è la regione; lascialo vuoto se non sei sicuro e il gateway proverà a ricavarlo.
   osaio_enrolled:
     name: Telecamere da trasmettere
     description: ID delle telecamere, separati da virgola, presi dalla ricerca autenticata. Vuoto non avvia nessun flusso.

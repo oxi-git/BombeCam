@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4 — 2026-12-01
+
+**Gateway**
+- **A region in the country option no longer stops the sign-in.** `OSAIO_COUNTRY` is the account's telephone calling code (`39`, `44`, `1`…), but the add-on described it as "Osaio region" and offered `us`/`eu`, so it sent `eu` to Osaio, which answered `Account country calling code is required` and refused the login before trying the account. The gateway now treats a value that is not a calling code as unknown and infers the country from the host locale, then from `TZ` (`Europe/Rome` gives `39`), instead of giving up. The option is now a free-text field with the right label, and `run.sh` passes it on only when it really is a calling code.
+
 ## 1.2.3 — 2026-12-01
 
 **Gateway**

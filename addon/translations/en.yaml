@@ -14,8 +14,8 @@ configuration:
   osaio_password:
     name: Osaio account password
   osaio_country:
-    name: Osaio region
-    description: Leave empty when the account is in the default region.
+    name: Account country calling code
+    description: The dialling code of the country where the Osaio account was registered, for example 39 or 44, optionally with a plus sign. This is not the region; leave it empty if you are unsure and the gateway will try to detect it.
   osaio_enrolled:
     name: Cameras to stream
     description: Comma-separated camera IDs from authenticated discovery. Leave empty to start no camera streams.
