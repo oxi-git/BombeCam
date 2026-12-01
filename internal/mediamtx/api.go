@@ -16,6 +16,11 @@ type ConfigPath struct {
 	Name           string `json:"name"`
 	Source         string `json:"source"`
 	SourceOnDemand bool   `json:"sourceOnDemand"`
+	// SourceOnDemandStartTimeout is how long a reader waits while the relay
+	// dials its source, and SourceOnDemandCloseAfter is how long the relay
+	// stays up after its last reader leaves.
+	SourceOnDemandStartTimeout string `json:"sourceOnDemandStartTimeout"`
+	SourceOnDemandCloseAfter   string `json:"sourceOnDemandCloseAfter"`
 }
 
 var apiClient = &http.Client{Timeout: 3 * time.Second}
@@ -69,9 +74,35 @@ func ListConfigPaths(apiBase string) ([]ConfigPath, error) {
 
 // ProxyPathConfig is the configuration of a path that relays another path of
 // the same MediaMTX on demand (BombeCam's friendly stream names).
+//
+// The two timeouts are not MediaMTX's defaults, which are both 10 s. A reader
+// that reconnects after the relay closed waits for the whole start sequence
+// again, and a camera that takes longer than 10 s to produce its first
+// keyframe fails the reader outright. A longer start wait and a longer idle
+// window remove both failures without changing what happens on screen.
 func ProxyPathConfig(source string) map[string]any {
-	return map[string]any{"source": source, "sourceOnDemand": true, "rtspTransport": "tcp"}
+	return map[string]any{
+		"source":                     source,
+		"sourceOnDemand":             true,
+		"rtspTransport":              "tcp",
+		"sourceOnDemandStartTimeout": RelayStartTimeout,
+		"sourceOnDemandCloseAfter":   RelayCloseAfter,
+	}
 }
+
+// RelayStartTimeout and RelayCloseAfter are the on-demand timeouts of a
+// friendly stream path, in the form MediaMTX reports them back: it parses a
+// duration and prints it normalized ("1m" is read as "1m0s"), so the values
+// here must be normalized too or every poll would see the path as stale.
+const (
+	// RelayStartTimeout bounds the wait for a camera to start publishing. It
+	// must outlast the gateway's own cold start (network attach, first
+	// keyframe), which routinely passes 10 s.
+	RelayStartTimeout = "1m0s"
+	// RelayCloseAfter keeps the relay up between readers, so a viewer that
+	// reloads, or an NVR that reconnects, does not pay for a cold start twice.
+	RelayCloseAfter = "1m0s"
+)
 
 // AddConfigPath adds a path configuration (MediaMTX applies it at once).
 func AddConfigPath(apiBase, name string, cfg map[string]any) error {

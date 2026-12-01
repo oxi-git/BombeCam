@@ -128,6 +128,19 @@ func TestSyncStreamNames_PersistsAndAdvertises(t *testing.T) {
 	}
 }
 
+// normalizeDuration mirrors MediaMTX: it stores a parsed duration, so "1m"
+// comes back as "1m0s".
+func normalizeDuration(s string) string {
+	if s == "" {
+		return ""
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return s
+	}
+	return d.String()
+}
+
 // fakeMediaAPI imitates MediaMTX's /v3/config/paths API.
 type fakeMediaAPI struct {
 	paths map[string]mediamtx.ConfigPath
@@ -145,12 +158,15 @@ func (f *fakeMediaAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"items": items})
 	case strings.HasPrefix(r.URL.Path, "/v3/config/paths/add/"), strings.HasPrefix(r.URL.Path, "/v3/config/paths/patch/"):
-		var c struct {
-			Source         string `json:"source"`
-			SourceOnDemand bool   `json:"sourceOnDemand"`
-		}
+		var c mediamtx.ConfigPath
 		_ = json.NewDecoder(r.Body).Decode(&c)
-		f.paths[name] = mediamtx.ConfigPath{Name: name, Source: c.Source, SourceOnDemand: c.SourceOnDemand}
+		// MediaMTX parses the durations and reports them normalized, so a
+		// test that stored the raw strings would miss a stale-looking path.
+		f.paths[name] = mediamtx.ConfigPath{
+			Name: name, Source: c.Source, SourceOnDemand: c.SourceOnDemand,
+			SourceOnDemandStartTimeout: normalizeDuration(c.SourceOnDemandStartTimeout),
+			SourceOnDemandCloseAfter:   normalizeDuration(c.SourceOnDemandCloseAfter),
+		}
 	case strings.HasPrefix(r.URL.Path, "/v3/config/paths/delete/"):
 		delete(f.paths, name)
 	default:
@@ -174,7 +190,12 @@ func TestSyncMediaAliases(t *testing.T) {
 	if p := api.paths["test_camera"]; p.Source != "rtsp://127.0.0.1:8554/"+camA || !p.SourceOnDemand {
 		t.Errorf("test_camera: %+v", p)
 	}
-	if p := api.paths["garage"]; p.Source != "rtsp://127.0.0.1:8554/"+camB {
+	// An existing relay path is repatched when it still carries MediaMTX's
+	// 10 s defaults: the friendly path must survive a cold start and between
+	// readers, not only the first connect.
+	if p := api.paths["garage"]; p.Source != "rtsp://127.0.0.1:8554/"+camB ||
+		p.SourceOnDemandStartTimeout != mediamtx.RelayStartTimeout ||
+		p.SourceOnDemandCloseAfter != mediamtx.RelayCloseAfter {
 		t.Errorf("garage: %+v", p)
 	}
 	if _, ok := api.paths["old_name"]; ok {
@@ -189,6 +210,29 @@ func TestSyncMediaAliases(t *testing.T) {
 	}
 	if api.paths["users_cam"].Source != "rtsp://10.0.0.9/stream" {
 		t.Error("user's path changed")
+	}
+
+	// A relay left over from an older BombeCam still has MediaMTX's 10 s
+	// defaults. It is patched once, and a second sync leaves it alone: a path
+	// that never looks current would be rewritten on every 20 s poll.
+	api.paths["stale_relay"] = mediamtx.ConfigPath{
+		Name: "stale_relay", Source: "rtsp://127.0.0.1:8554/" + camA, SourceOnDemand: true,
+		SourceOnDemandStartTimeout: "10s", SourceOnDemandCloseAfter: "10s",
+	}
+	if err := syncMediaAliases(srv.URL, 8554, map[string]string{camA: "stale_relay"}); err != nil {
+		t.Fatal(err)
+	}
+	if p := api.paths["stale_relay"]; p.SourceOnDemandCloseAfter != mediamtx.RelayCloseAfter {
+		t.Fatalf("stale relay not repatched: %+v", p)
+	}
+	before := len(api.calls)
+	if err := syncMediaAliases(srv.URL, 8554, map[string]string{camA: "stale_relay"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range api.calls[before:] {
+		if strings.HasPrefix(c, "PATCH") || strings.HasPrefix(c, "POST") {
+			t.Errorf("second sync rewrote an up-to-date relay: %s", c)
+		}
 	}
 }
 

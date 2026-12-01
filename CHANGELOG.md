@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Friendly stream names**
+
+- **Named streams survive a slow camera and a reconnect.** A friendly path such as `test_camera` relays the camera-ID path through MediaMTX, which starts the relay only when someone reads it and closes it again once the last reader leaves. Those two windows were MediaMTX's defaults of 10 s. A camera that is still connecting, or a reader that reconnects after a short gap, now gets 60 s to start and the relay stays up for 60 s after the last reader, so an NVR or Home Assistant pane reconnects instead of failing. Existing paths are updated on the next sync; MediaMTX reports the values normalized (`1m0s`), and the sync compares against that form so it patches once rather than on every poll.
+
 **Block cloud video**
 - **Local streams start again under the block.** The camera needs two hosts outside the regional allowlist before it answers a stream request: Osaio's global ingress (`global.osaio.net`, ports 443 and 80) and its regional API host (`app-us.osaio.net` / `app-eu.osaio.net`, port 443). Both were blocked, so the camera acknowledged every stream offer on its control connection and never replied with an SDP answer — the stream then died after 60 s with "no packets" and the camera's LED blinked. They are now allowed as `stream_ingress`, `stream_ingress_http` and `stream_api` next to `stream_setup`, share the same per-camera cap, and are removed by `--block-stream-setup` like the rest of the stream-setup path.
 - **Two firewall backends.** The Firewall tab now says where the rules run and shows the truth for that backend: **Router** (OpenWrt / GL.iNet over SSH, unchanged) or **This computer** (the `bombecam-net` daemon on a Linux router, for example Home Assistant OS). Switching backend applies the saved per-camera choices to it; `in_sync` is computed from the active backend instead of always from the router, so an applied local firewall no longer reads "not applied yet".

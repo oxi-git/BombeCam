@@ -170,6 +170,16 @@ func isBombeCamAlias(p mediamtx.ConfigPath) bool {
 	return i > 0 && !strings.Contains(rest[i+1:], "/")
 }
 
+// aliasUpToDate reports whether an existing relay path already matches the
+// configuration BombeCam wants: same source and the same on-demand timeouts.
+// MediaMTX reports its defaults for fields the path does not set, so a path
+// created by an older BombeCam keeps its 10 s timeouts until it is patched.
+func aliasUpToDate(p mediamtx.ConfigPath, src string) bool {
+	return p.Source == src &&
+		p.SourceOnDemandStartTimeout == mediamtx.RelayStartTimeout &&
+		p.SourceOnDemandCloseAfter == mediamtx.RelayCloseAfter
+}
+
 // syncMediaAliases makes MediaMTX's friendly paths match names (camera ID ->
 // name): missing ones are added, stale ones changed or removed. Paths it did
 // not create are left alone.
@@ -198,7 +208,7 @@ func syncMediaAliases(apiBase string, rtspPort int, names map[string]string) err
 			}
 		case !isBombeCamAlias(p):
 			errs = append(errs, fmt.Sprintf("stream name %q is already used by your MediaMTX configuration", n))
-		case p.Source != src:
+		case !aliasUpToDate(p, src):
 			if err := mediamtx.PatchConfigPath(apiBase, n, mediamtx.ProxyPathConfig(src)); err != nil {
 				errs = append(errs, err.Error())
 			}
