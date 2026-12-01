@@ -50,10 +50,19 @@ REGION=us
 # name; every one of them is allowed.
 US_CONTROL_HOSTS="mqtts02-us.osaio.net"
 US_SETUP_HOST=wss-us.osaio.net
+US_APP_HOST=app-us.osaio.net
 EU_CONTROL_HOSTS="mqtts-eu.osaio.net mqtts01-eu.osaio.net"
 EU_SETUP_HOST=wss-eu.osaio.net
+EU_APP_HOST=app-eu.osaio.net
+# Osaio's global ingress: the same name in every region. The camera contacts
+# it while it prepares a stream, so it is allowed next to the regional
+# stream-setup host and blocked by the same switch.
+INGRESS_HOST=global.osaio.net
 CONTROL_PORT=8883
 SETUP_PORT=443
+INGRESS_PORT=443
+INGRESS_HTTP_PORT=80
+APP_PORT=443
 CAP_BPS=4096
 CAP_BURST=8192
 LOCAL_NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
@@ -280,9 +289,21 @@ setup_host() {
 	esac
 }
 
+# app_host prints the region's API host name.
+app_host() {
+	case "$(effective_region)" in
+	eu) say "$EU_APP_HOST" ;;
+	*) say "$US_APP_HOST" ;;
+	esac
+}
+
 allowed_hosts() {
 	for h in $(control_hosts); do say "$h"; done
-	stream_setup_allowed && say "$(setup_host)"
+	if stream_setup_allowed; then
+		say "$(setup_host)"
+		say "$INGRESS_HOST"
+		say "$(app_host)"
+	fi
 }
 
 # host_ips HOST prints the cached IPv4 addresses for HOST, sorted.
@@ -342,7 +363,12 @@ gen_nft() {
 	say "table inet $TABLE {"
 	printf '\tset cameras {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n' "$macs"
 	gen_nft_set control_v4 $(control_hosts)
-	stream_setup_allowed && gen_nft_set stream_setup_v4 $(setup_host)
+	if stream_setup_allowed; then
+		gen_nft_set stream_setup_v4 $(setup_host)
+		gen_nft_set stream_ingress_v4 $INGRESS_HOST
+		gen_nft_set stream_ingress_http_v4 $INGRESS_HOST
+		gen_nft_set stream_api_v4 $(app_host)
+	fi
 	printf '\n\tchain forward {\n'
 	printf '\t\ttype filter hook forward priority filter - 5; policy accept;\n'
 	printf '\t\tether saddr @cameras jump camera_out\n\t}\n\n'
@@ -351,6 +377,12 @@ gen_nft() {
 	printf '\t\tip daddr @control_v4 tcp dport %s counter goto capped comment "control"\n' "$CONTROL_PORT"
 	stream_setup_allowed &&
 		printf '\t\tip daddr @stream_setup_v4 tcp dport %s counter goto capped comment "stream_setup"\n' "$SETUP_PORT"
+	stream_setup_allowed &&
+		printf '\t\tip daddr @stream_ingress_v4 tcp dport %s counter goto capped comment "stream_ingress"\n' "$INGRESS_PORT"
+	stream_setup_allowed &&
+		printf '\t\tip daddr @stream_ingress_http_v4 tcp dport %s counter goto capped comment "stream_ingress_http"\n' "$INGRESS_HTTP_PORT"
+	stream_setup_allowed &&
+		printf '\t\tip daddr @stream_api_v4 tcp dport %s counter goto capped comment "stream_api"\n' "$APP_PORT"
 	printf '\t\tmeta nfproto ipv4 udp dport 53 counter goto capped comment "dns"\n'
 	printf '\t\tmeta nfproto ipv4 tcp dport 53 counter goto capped comment "dns"\n'
 	printf '\t\tmeta nfproto ipv4 udp dport 123 counter goto capped comment "time"\n'
@@ -413,6 +445,13 @@ gen_ipt() {
 	if stream_setup_allowed; then
 		for ip in $(host_ips "$(setup_host)"); do
 			say "-A bombecam_out -d $ip/32 -p tcp -m tcp --dport $SETUP_PORT -j bombecam_cap"
+		done
+		for ip in $(host_ips "$INGRESS_HOST"); do
+			say "-A bombecam_out -d $ip/32 -p tcp -m tcp --dport $INGRESS_PORT -j bombecam_cap"
+			say "-A bombecam_out -d $ip/32 -p tcp -m tcp --dport $INGRESS_HTTP_PORT -j bombecam_cap"
+		done
+		for ip in $(host_ips "$(app_host)"); do
+			say "-A bombecam_out -d $ip/32 -p tcp -m tcp --dport $APP_PORT -j bombecam_cap"
 		done
 	fi
 	say "-A bombecam_out -p udp -m udp --dport 53 -j bombecam_cap"
@@ -915,7 +954,10 @@ camera_conns() {
 	sa=0
 	stream_setup_allowed && sa=1
 	awk -v fc="$d/cams" -v fself="$d/self" -v fips="$d/ips" \
-		-v ch="$(control_hosts)" -v cport="$CONTROL_PORT" -v shost="$(setup_host)" -v sport="$SETUP_PORT" -v sa="$sa" '
+		-v ch="$(control_hosts)" -v cport="$CONTROL_PORT" -v shost="$(setup_host)" -v sport="$SETUP_PORT" \
+		-v ihost="$INGRESS_HOST" \
+		-v iport="$INGRESS_PORT" -v ihttp="$INGRESS_HTTP_PORT" -v sa="$sa" \
+		-v ahost="$(app_host)" -v aport="$APP_PORT" '
 		function loc4(a, o) {
 			split(a, o, ".")
 			return o[1] == 10 || o[1] == 127 || o[1] == 0 || o[1] >= 224 ||
@@ -951,6 +993,8 @@ camera_conns() {
 			else if (fam == "ipv4") {
 				if (proto == "tcp" && dport == cport && inhosts(ch, dst)) k = "control"
 				else if (proto == "tcp" && sa == 1 && dport == sport && ((shost " " dst) in allow)) k = "stream_setup"
+				else if (proto == "tcp" && sa == 1 && (dport == iport || dport == ihttp) && ((ihost " " dst) in allow)) k = "stream_setup"
+				else if (proto == "tcp" && sa == 1 && dport == aport && ((ahost " " dst) in allow)) k = "stream_setup"
 				else if ((proto == "udp" || proto == "tcp") && dport == "53") k = "dns"
 				else if (proto == "udp" && dport == "123") k = "time"
 			}
@@ -1076,8 +1120,12 @@ cmd_status() {
 	if stream_setup_allowed; then
 		shost=$(setup_host)
 		say "    setup     $shost:$SETUP_PORT -> $(host_ips "$shost" | tr '\n' ' ')"
+		say "    ingress   $INGRESS_HOST:$INGRESS_PORT,$INGRESS_HTTP_PORT -> $(host_ips "$INGRESS_HOST" | tr '\n' ' ')"
+		say "    api       $(app_host):$APP_PORT -> $(host_ips "$(app_host)" | tr '\n' ' ')"
 	else
 		say "    setup     $(setup_host):$SETUP_PORT -> BLOCKED (--block-stream-setup)"
+		say "    ingress   $INGRESS_HOST -> BLOCKED (--block-stream-setup)"
+		say "    api       $(app_host) -> BLOCKED (--block-stream-setup)"
 	fi
 	say "    DNS (53) and time sync (123), IPv4"
 	if have uci; then
@@ -1107,7 +1155,7 @@ cmd_status() {
 					w = "other"
 					for (i = 1; i <= NF; i++) if ($i ~ /^dpt:/) {
 						d = substr($i, 5)
-						w = (d == 8883) ? "control" : (d == 443) ? "stream_setup" : (d == 53) ? "dns" : (d == 123) ? "time" : d
+						w = (d == 8883) ? "control" : (d == 443) ? "stream_setup" : (d == 80) ? "stream_ingress_http" : (d == 53) ? "dns" : (d == 123) ? "time" : d
 					}
 				}
 				if ($3 == "DROP") w = "everything else, IPv4"

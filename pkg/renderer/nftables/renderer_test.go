@@ -51,6 +51,10 @@ func TestBlockYesRuleset(t *testing.T) {
 		"elements = { 3.1.2.3, 3.1.2.4 }",
 		"ip daddr @control_v4 tcp dport 8883 counter goto capped",
 		"ip daddr @stream_setup_v4 tcp dport 443 counter goto capped",
+		"set stream_ingress_v4",
+		"ip daddr @stream_ingress_v4 tcp dport 443 counter goto capped",
+		"ip daddr @stream_ingress_http_v4 tcp dport 80 counter goto capped",
+		"ip daddr @stream_api_v4 tcp dport 443 counter goto capped",
 		"meta nfproto ipv4 udp dport 53 counter goto capped",
 		"meta nfproto ipv4 tcp dport 53 counter goto capped",
 		"meta nfproto ipv4 udp dport 123 counter goto capped",
@@ -95,8 +99,10 @@ func TestBlockNoRemovesTable(t *testing.T) {
 
 func TestBlockStreamSetupOption(t *testing.T) {
 	out := compile(t, true, policy.Options{BlockStreamSetup: true})
-	if strings.Contains(out, "stream_setup") || strings.Contains(out, "dport 443") {
-		t.Fatalf("stream setup still allowed:\n%s", out)
+	for _, s := range []string{"stream_setup", "stream_ingress", "stream_api", "dport 443", "dport 80"} {
+		if strings.Contains(out, s) {
+			t.Fatalf("stream setup still allowed (%s present):\n%s", s, out)
+		}
 	}
 }
 
@@ -107,8 +113,8 @@ func TestUnresolvedHostFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Warnings()) != 2 {
-		t.Fatalf("expected 2 warnings, got %v", r.Warnings())
+	if len(r.Warnings()) != 5 {
+		t.Fatalf("expected 5 warnings, got %v", r.Warnings())
 	}
 	if strings.Contains(out, "elements = { 3.") {
 		t.Fatal("unexpected addresses")

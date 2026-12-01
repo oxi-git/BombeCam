@@ -47,6 +47,8 @@ func TestRulesetManagerResolveAndRender(t *testing.T) {
 	answers := map[string][]string{
 		"mqtts02-us.osaio.net": {"3.1.2.3"},
 		"wss-us.osaio.net":     {"52.9.9.9", "2600::1"},
+		"global.osaio.net":     {"54.225.180.109"},
+		"app-us.osaio.net":     {"8.209.118.219"},
 	}
 	m, err := NewRulesetManager(RulesetConfig{
 		Cameras:  []string{"Test Camera=aa:bb:cc:dd:ee:01"},

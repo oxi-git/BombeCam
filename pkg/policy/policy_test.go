@@ -55,6 +55,15 @@ func TestYesAllowlist(t *testing.T) {
 	if _, ok := doc.Rule("stream_setup"); !ok {
 		t.Error("stream setup should be allowed by default")
 	}
+	// The camera cannot answer a local SDP offer unless it can reach Osaio's
+	// global ingress, which is not a regional host.
+	ingress, ok := doc.Rule("stream_ingress")
+	if !ok || ingress.Host != "global.osaio.net" || ingress.Port != 443 || len(ingress.Protocols) != 1 || ingress.Protocols[0] != TCP {
+		t.Fatalf("stream ingress rule = %+v", ingress)
+	}
+	if http, ok := doc.Rule("stream_ingress_http"); !ok || http.Host != "global.osaio.net" || http.Port != 80 {
+		t.Fatalf("stream ingress HTTP rule = %+v", http)
+	}
 	for _, id := range []string{"dns", "time"} {
 		if _, ok := doc.Rule(id); !ok {
 			t.Errorf("missing %s rule", id)
@@ -64,7 +73,7 @@ func TestYesAllowlist(t *testing.T) {
 		t.Errorf("cap = %d, want 4096", doc.CapBytesPerSecond)
 	}
 	got := strings.Join(doc.Hosts(), ",")
-	if got != "mqtts02-us.osaio.net,wss-us.osaio.net" {
+	if got != "mqtts02-us.osaio.net,wss-us.osaio.net,global.osaio.net,app-us.osaio.net" {
 		t.Errorf("hosts = %s", got)
 	}
 }
@@ -74,11 +83,39 @@ func TestBlockStreamSetupOption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := doc.Rule("stream_setup"); ok {
-		t.Fatal("stream setup rule present despite BlockStreamSetup")
+	for _, id := range []string{"stream_setup", "stream_ingress", "stream_ingress_http", "stream_api"} {
+		if _, ok := doc.Rule(id); ok {
+			t.Fatalf("%s rule present despite BlockStreamSetup", id)
+		}
 	}
 	if len(doc.Hosts()) != 1 {
 		t.Fatalf("hosts = %v", doc.Hosts())
+	}
+}
+
+// Regression: a document whose stream-ingress rule points somewhere else must
+// not validate, or the renderer would trust an unvetted host.
+func TestValidateRejectsForeignIngressHost(t *testing.T) {
+	doc, _ := Compile([]Subject{testCam}, Setting{BlockCloudVideo: true}, Options{})
+	for _, tc := range []struct {
+		id, host string
+		port     int
+	}{
+		{"stream_ingress", "evil.example.com", 443},
+		{"stream_ingress", "global.osaio.net", 8443},
+		{"stream_ingress_http", "global.osaio.net", 8080},
+	} {
+		bad := *doc
+		rules := append([]AllowRule(nil), doc.Allow...)
+		for i := range rules {
+			if rules[i].ID == tc.id {
+				rules[i].Host, rules[i].Port = tc.host, tc.port
+			}
+		}
+		bad.Allow = rules
+		if err := bad.Validate(); err == nil {
+			t.Errorf("%s %s:%d was accepted", tc.id, tc.host, tc.port)
+		}
 	}
 }
 
@@ -199,7 +236,7 @@ func TestCompileEU(t *testing.T) {
 	if !ok || setup.Host != "wss-eu.osaio.net" {
 		t.Fatalf("stream setup rule = %+v", setup)
 	}
-	if got, want := strings.Join(doc.Hosts(), ","), "mqtts-eu.osaio.net,mqtts01-eu.osaio.net,wss-eu.osaio.net"; got != want {
+	if got, want := strings.Join(doc.Hosts(), ","), "mqtts-eu.osaio.net,mqtts01-eu.osaio.net,wss-eu.osaio.net,global.osaio.net,app-eu.osaio.net"; got != want {
 		t.Fatalf("hosts = %s, want %s", got, want)
 	}
 	// Default (empty) region keeps the US allowlist.

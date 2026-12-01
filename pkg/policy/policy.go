@@ -35,7 +35,27 @@ type Endpoints struct {
 	ControlPort     int
 	StreamSetupHost string
 	StreamSetupPort int
+	// IngressHost is Osaio's region-independent global ingress. The camera
+	// resolves it (global.osaio.net, an AWS load balancer) and talks to it on
+	// plain HTTP and TLS while it prepares a stream. Without it the camera
+	// acknowledges the SDP offer on the control channel but never answers, so
+	// no track ever opens.
+	IngressHost string
+	IngressPort int
+	// IngressHTTPPort is the plain-HTTP port on the same ingress host. It is
+	// observed traffic, not a guess: the camera opens TCP/80 there during
+	// stream setup as well.
+	IngressHTTPPort int
+	// AppHost is the region's API host. The camera fetches its stream settings
+	// from it in the same setup phase; blocking it also leaves the camera
+	// acknowledging offers it never answers.
+	AppHost string
+	AppPort int
 }
+
+// GlobalIngressHost is Osaio's global ingress. It is the same name in every
+// region; pkg/bridge uses it as the base URL for global auth too.
+const GlobalIngressHost = "global.osaio.net"
 
 // regionEndpoints is the single source of truth for the allowlist per region.
 // The values are checked against the router script by a test.
@@ -45,6 +65,11 @@ var regionEndpoints = map[Region]Endpoints{
 		ControlPort:     8883,
 		StreamSetupHost: "wss-us.osaio.net",
 		StreamSetupPort: 443,
+		IngressHost:     GlobalIngressHost,
+		IngressPort:     443,
+		IngressHTTPPort: 80,
+		AppHost:         "app-us.osaio.net",
+		AppPort:         443,
 	},
 	// Observed on a WS03 enrolled in the EU: mqtts-eu and mqtts01-eu are two
 	// load-balanced control names, wss-eu is the stream-setup server.
@@ -53,6 +78,11 @@ var regionEndpoints = map[Region]Endpoints{
 		ControlPort:     8883,
 		StreamSetupHost: "wss-eu.osaio.net",
 		StreamSetupPort: 443,
+		IngressHost:     GlobalIngressHost,
+		IngressPort:     443,
+		IngressHTTPPort: 80,
+		AppHost:         "app-eu.osaio.net",
+		AppPort:         443,
 	},
 }
 
@@ -210,6 +240,32 @@ func Compile(subjects []Subject, s Setting, opts Options) (*Document, error) {
 			Port:      eps.StreamSetupPort,
 			Host:      eps.StreamSetupHost,
 		})
+		// The camera fetches its stream-configuration blobs from the global
+		// ingress before it answers a local SDP offer. Blocking it leaves the
+		// camera ACKing every command and never sending an SDP answer.
+		doc.Allow = append(doc.Allow,
+			AllowRule{
+				ID:        "stream_ingress",
+				Purpose:   "Osaio's global stream-configuration ingress the camera contacts before answering a stream request",
+				Protocols: []Protocol{TCP},
+				Port:      eps.IngressPort,
+				Host:      eps.IngressHost,
+			},
+			AllowRule{
+				ID:        "stream_ingress_http",
+				Purpose:   "Plain-HTTP side of the same global ingress",
+				Protocols: []Protocol{TCP},
+				Port:      eps.IngressHTTPPort,
+				Host:      eps.IngressHost,
+			},
+			AllowRule{
+				ID:        "stream_api",
+				Purpose:   "Osaio API host for this region; the camera reads its stream settings from it before answering",
+				Protocols: []Protocol{TCP},
+				Port:      eps.AppPort,
+				Host:      eps.AppHost,
+			},
+		)
 	}
 	doc.Allow = append(doc.Allow,
 		AllowRule{
@@ -313,6 +369,15 @@ func (d *Document) Validate() error {
 		}
 		if r.ID == "stream_setup" && (r.Host != eps.StreamSetupHost || r.Port != eps.StreamSetupPort) {
 			return fmt.Errorf("allow rule %q: must be %s:%d", r.ID, eps.StreamSetupHost, eps.StreamSetupPort)
+		}
+		if r.ID == "stream_ingress" && (r.Host != eps.IngressHost || r.Port != eps.IngressPort) {
+			return fmt.Errorf("allow rule %q: must be %s:%d", r.ID, eps.IngressHost, eps.IngressPort)
+		}
+		if r.ID == "stream_ingress_http" && (r.Host != eps.IngressHost || r.Port != eps.IngressHTTPPort) {
+			return fmt.Errorf("allow rule %q: must be %s:%d", r.ID, eps.IngressHost, eps.IngressHTTPPort)
+		}
+		if r.ID == "stream_api" && (r.Host != eps.AppHost || r.Port != eps.AppPort) {
+			return fmt.Errorf("allow rule %q: must be %s:%d", r.ID, eps.AppHost, eps.AppPort)
 		}
 	}
 	for _, h := range eps.ControlHosts {

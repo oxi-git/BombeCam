@@ -113,6 +113,7 @@ func TestMatrixFromPolicy(t *testing.T) {
 	}
 	want := map[string]bool{
 		"control-tcp-8883": true, "stream_setup-tcp-443": true, "dns-udp-53": true, "dns-tcp-53": true,
+		"stream_ingress-tcp-443": true, "stream_ingress_http-tcp-80": true, "stream_api-tcp-443": true,
 		"other-https-tcp-443": false, "relay-udp-3478": false, "relay-udp-19302": false, "arbitrary-tcp-9999": false,
 	}
 	if len(m) != len(want) {

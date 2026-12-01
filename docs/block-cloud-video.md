@@ -151,7 +151,7 @@ After a router firmware upgrade or reset, press **Connect router** again.
 4. `bombecam-router connections` lists the cameras' current connections. Anything under **not allowed** means traffic got past the rules.
 5. `bombecam-router status` counts dropped packets under **everything else**, and **Recent blocked attempts** lists where the camera tried to go.
 
-**Reading the counters.** The allowed categories (control, stream_setup, dns, time) count packets before the cap check; only **allowed, under cap** traffic actually left the router.
+**Reading the counters.** The allowed categories (control, stream_setup, stream_ingress, stream_api, dns, time) count packets before the cap check; only **allowed, under cap** traffic actually left the router.
 
 ## Troubleshooting
 

@@ -192,7 +192,7 @@ func TestPrivacyStatus(t *testing.T) {
 		t.Errorf("headline wrong: %v", st["headline"])
 	}
 	allow := st["allowlist"].([]any)
-	if len(allow) != 4 || allow[0].(map[string]any)["host"] != "mqtts02-us.osaio.net" {
+	if len(allow) != 7 || allow[0].(map[string]any)["host"] != "mqtts02-us.osaio.net" {
 		t.Errorf("allowlist = %+v", allow)
 	}
 	if st["script_version"] != openwrt.ScriptVersion() {
@@ -936,18 +936,28 @@ func TestForgetRouterKeepsLastAddress(t *testing.T) {
 
 func TestAllowlistViewRegion(t *testing.T) {
 	us := allowlistView(false, policy.RegionUS)
-	if len(us) != 4 || us[0]["host"] != "mqtts02-us.osaio.net" {
+	if len(us) != 7 || us[0]["host"] != "mqtts02-us.osaio.net" {
 		t.Fatalf("US allowlist = %+v", us)
 	}
 	eu := allowlistView(false, policy.RegionEU)
-	if len(eu) != 5 {
-		t.Fatalf("EU allowlist has %d rules, want 5: %+v", len(eu), eu)
+	if len(eu) != 8 {
+		t.Fatalf("EU allowlist has %d rules, want 8: %+v", len(eu), eu)
 	}
 	if eu[0]["host"] != "mqtts-eu.osaio.net" || eu[1]["host"] != "mqtts01-eu.osaio.net" {
 		t.Fatalf("EU control rules = %+v", eu[:2])
 	}
 	if eu[2]["host"] != "wss-eu.osaio.net" {
 		t.Fatalf("EU stream setup rule = %+v", eu[2])
+	}
+	// Both regions trust the same region-independent ingress.
+	for _, host := range []any{us[2]["host"], eu[3]["host"]} {
+		if host != any(policy.GlobalIngressHost) {
+			t.Fatalf("stream ingress host = %v, want %s", host, policy.GlobalIngressHost)
+		}
+	}
+	// Each region additionally trusts its own API host.
+	if us[4]["host"] != any("app-us.osaio.net") || eu[5]["host"] != any("app-eu.osaio.net") {
+		t.Fatalf("app host rules: us=%v eu=%v", us[4]["host"], eu[5]["host"])
 	}
 }
 

@@ -35,6 +35,9 @@ func TestScriptPolicyConstantsMatchGo(t *testing.T) {
 	if us.ControlPort != eu.ControlPort || us.StreamSetupPort != eu.StreamSetupPort {
 		t.Fatalf("the script has one port pair; regions disagree: %+v vs %+v", us, eu)
 	}
+	if eu.IngressHost != us.IngressHost || eu.IngressPort != us.IngressPort || eu.IngressHTTPPort != us.IngressHTTPPort {
+		t.Fatalf("the script has one ingress; regions disagree: %+v vs %+v", us, eu)
+	}
 	want := map[string]string{
 		"REGION":           string(policy.DefaultRegion),
 		"CONTROL_PORT":     fmt.Sprint(us.ControlPort),
@@ -43,10 +46,17 @@ func TestScriptPolicyConstantsMatchGo(t *testing.T) {
 		"US_SETUP_HOST":    us.StreamSetupHost,
 		"EU_CONTROL_HOSTS": `"` + strings.Join(eu.ControlHosts, " ") + `"`,
 		"EU_SETUP_HOST":    eu.StreamSetupHost,
-		"CAP_BPS":          fmt.Sprint(policy.CapBytesPerSecond),
-		"CAP_BURST":        fmt.Sprint(policy.CapBurstBytes),
-		"LOCAL_NETS":       `"` + strings.Join(policy.DefaultLocalCIDRs, " ") + `"`,
-		"VERSION":          policy.Version,
+		// The global ingress is region-independent; the script has one name
+		// for it and the renderer emits it from every region's endpoint set.
+		"INGRESS_HOST":      us.IngressHost,
+		"INGRESS_PORT":      fmt.Sprint(us.IngressPort),
+		"INGRESS_HTTP_PORT": fmt.Sprint(us.IngressHTTPPort),
+		"APP_PORT":          fmt.Sprint(us.AppPort),
+		"US_APP_HOST":       us.AppHost,
+		"EU_APP_HOST":       eu.AppHost,
+		"CAP_BPS":           fmt.Sprint(policy.CapBytesPerSecond),
+		"CAP_BURST":         fmt.Sprint(policy.CapBurstBytes), "LOCAL_NETS": `"` + strings.Join(policy.DefaultLocalCIDRs, " ") + `"`,
+		"VERSION": policy.Version,
 	}
 	for k, v := range want {
 		re := regexp.MustCompile(`(?m)^` + k + `=(.*)$`)
