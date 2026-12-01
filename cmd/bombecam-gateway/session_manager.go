@@ -118,26 +118,7 @@ func (sm *SessionManager) Login(email, password string) error {
 	defer sm.mu.Unlock()
 
 	if err != nil {
-		var httpErr *bridge.UpstreamHTTPError
-		if errors.Is(err, bridge.ErrNoAppID) {
-			sm.status = SessionStatusAppIDMissing
-			sm.lastError = appIDMissingMessage
-		} else if errors.Is(err, bridge.ErrServerKey) {
-			sm.status = SessionStatusServerKeyMissing
-			sm.lastError = serverKeyMissingMessage
-		} else if (errors.As(err, &httpErr) && (httpErr.StatusCode == 503 || httpErr.StatusCode == 504)) || strings.Contains(strings.ToLower(err.Error()), "timeout") || strings.Contains(strings.ToLower(err.Error()), "deadline") {
-			sm.status = SessionStatusNetworkTimeout
-			sm.lastError = "Connection to vendor cloud timed out."
-		} else if errors.Is(err, bridge.ErrUpstreamServiceUnavailable) || (errors.As(err, &httpErr) && httpErr.StatusCode >= 500) {
-			sm.status = SessionStatusUnavailable
-			sm.lastError = "Vendor cloud service is currently unavailable. Please try again later."
-		} else if errors.Is(err, bridge.ErrInvalidCredentials) || (errors.As(err, &httpErr) && (httpErr.StatusCode == 401 || httpErr.StatusCode == 403)) || strings.Contains(strings.ToLower(err.Error()), "password") || strings.Contains(strings.ToLower(err.Error()), "credential") || strings.Contains(strings.ToLower(err.Error()), "code=") {
-			sm.status = SessionStatusInvalidCredentials
-			sm.lastError = rejectedSignInMessage
-		} else {
-			sm.status = SessionStatusUnavailable
-			sm.lastError = "Unable to connect to vendor cloud service."
-		}
+		sm.recordLoginFailure(err)
 		return err
 	}
 
@@ -145,6 +126,40 @@ func (sm *SessionManager) Login(email, password string) error {
 	sm.lastLoginTS = time.Now().UTC()
 	sm.lastError = ""
 	return nil
+}
+
+// recordLoginFailure gives the page a message it can act on and leaves the
+// vendor's own reason in the log. The page shows one combined message because
+// a wrong password and an outdated key look alike from here; the login code or
+// HTTP status is what tells them apart.
+func (sm *SessionManager) recordLoginFailure(err error) {
+	var httpErr *bridge.UpstreamHTTPError
+	lower := strings.ToLower(err.Error())
+	switch {
+	case errors.Is(err, bridge.ErrNoAppID):
+		sm.status = SessionStatusAppIDMissing
+		sm.lastError = appIDMissingMessage
+	case errors.Is(err, bridge.ErrServerKey):
+		sm.status = SessionStatusServerKeyMissing
+		sm.lastError = serverKeyMissingMessage
+	case (errors.As(err, &httpErr) && (httpErr.StatusCode == 503 || httpErr.StatusCode == 504)) ||
+		strings.Contains(lower, "timeout") || strings.Contains(lower, "deadline"):
+		sm.status = SessionStatusNetworkTimeout
+		sm.lastError = "Connection to vendor cloud timed out."
+	case errors.Is(err, bridge.ErrUpstreamServiceUnavailable) || (errors.As(err, &httpErr) && httpErr.StatusCode >= 500):
+		sm.status = SessionStatusUnavailable
+		sm.lastError = "Vendor cloud service is currently unavailable. Please try again later."
+	case errors.Is(err, bridge.ErrInvalidCredentials) ||
+		(errors.As(err, &httpErr) && (httpErr.StatusCode == 401 || httpErr.StatusCode == 403)) ||
+		strings.Contains(lower, "password") || strings.Contains(lower, "credential") ||
+		strings.Contains(lower, "code="):
+		sm.status = SessionStatusInvalidCredentials
+		sm.lastError = rejectedSignInMessage
+		fmt.Printf("[session] Osaio refused the login: %v\n", err)
+	default:
+		sm.status = SessionStatusUnavailable
+		sm.lastError = "Unable to connect to vendor cloud service."
+	}
 }
 
 // SetCountry sets the account country code and propagates to bridge.Cloud.

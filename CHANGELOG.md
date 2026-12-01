@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.6 — 2026-12-01
+
+**Gateway**
+- **The log now says why Osaio refused the sign-in.** The page has always shown one combined message, because from the outside a wrong password, an outdated server key and an unknown account all look the same. The vendor's own answer — the login code and message, or the HTTP status — was thrown away, so a rejection could not be diagnosed from the add-on at all. It is now printed next to it: `[session] Osaio refused the login: ... code=1002 msg=...`. The page message is unchanged.
+
 ## 1.2.5 — 2026-12-01
 
 **Gateway**
