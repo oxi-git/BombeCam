@@ -24,6 +24,7 @@ CONFIG_KEYS = {
     "slug",
     "description",
     "url",
+    "image",
     "arch",
     "startup",
     "boot",
@@ -31,6 +32,10 @@ CONFIG_KEYS = {
     "ingress",
     "init",
     "privileged",
+    "panel_icon",
+    "panel_title",
+    "webui",
+    "watchdog",
     "options",
     "schema",
 }
@@ -122,6 +127,40 @@ def check_config() -> dict:
         config.get("url", "").startswith("https://"),
         "addon/config.yaml: url must be an https:// link",
     )
+
+    # Without `image` the Supervisor builds the app on the device, using this
+    # folder as the build context; there is no go.mod here, so the build dies
+    # on the first COPY. The tag is always `version`, so it must not be in the
+    # image name.
+    image = str(config.get("image", ""))
+    check(
+        bool(image),
+        "addon/config.yaml: image is required; without it the Supervisor builds on the device",
+    )
+    if image:
+        check(
+            ":" not in image.rsplit("/", 1)[-1],
+            f"addon/config.yaml: image {image!r} must not carry a tag; the tag is always version",
+        )
+        check(
+            image.startswith("ghcr.io/"),
+            f"addon/config.yaml: image {image!r} must point at the published ghcr.io package",
+        )
+        # The Supervisor pulls exactly this package. If the workflow publishes a
+        # different name the install fails with "no matching manifest", after the
+        # repository was already added.
+        workflow = ROOT / ".github/workflows/addon.yml"
+        if workflow.is_file():
+            published = re.search(
+                r'image="ghcr\.io/\$\{OWNER,,\}/([a-z0-9-]+)"',
+                workflow.read_text(encoding="utf-8"),
+            )
+            if published:
+                check(
+                    image.rsplit("/", 1)[-1] == published.group(1),
+                    f"addon/config.yaml: image {image!r} does not match the package the workflow publishes "
+                    f"({published.group(1)!r})",
+                )
 
     arch = config.get("arch") or []
     check(isinstance(arch, list) and bool(arch), "addon/config.yaml: arch lists the architectures to build")

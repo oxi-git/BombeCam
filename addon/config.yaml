@@ -1,8 +1,12 @@
 name: BombeCam
-version: "1.1.0"
+version: "1.2.0"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
+# The release workflow builds the multi-arch image; the Supervisor pulls it
+# instead of building on the device. Without this key it compiles here, and the
+# build context is only this folder, which has no go.mod or go.sum.
+image: ghcr.io/oxi-git/bombecam-addon
 arch:
   - amd64
   - aarch64

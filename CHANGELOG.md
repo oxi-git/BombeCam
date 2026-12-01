@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 — 2026-12-01
+
+**Add-on**
+- **The Supervisor pulls the image instead of building it on the device.** The manifest had no `image` key, so the Supervisor compiled the Dockerfile on the HA box using only the `addon/` folder as build context. That folder has no `go.mod` and no `go.sum`, so the install died on the first `COPY` with `failed to compute cache key: "/go.sum": not found`. The add-on now names `ghcr.io/oxi-git/bombecam-addon` and the Supervisor pulls the tag matching `version` — the multi-arch image the release workflow already publishes. `addon/validate.py` fails if the key disappears, if the name carries a tag, or if it stops matching the package the workflow builds.
+
 ## 1.1.0 — 2026-12-01
 
 **Add-on**
