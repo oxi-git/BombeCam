@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3 — 2026-12-01
+
+**Gateway**
+- **A saved profile with no login in it no longer blocks the configured credentials.** The gateway writes its encrypted profile on the very first start, before any account exists. On later starts it saw the file, loaded it, found no login inside, printed `no Osaio login saved; awaiting sign-in on the web page` and stopped there — so `OSAIO_EMAIL` and `OSAIO_PASSWORD` were read only on a machine that had never started before, and anyone who fixed their Osaio keys after the first start stayed signed out no matter what they put in the options. An empty profile is now treated as a first run: the gateway signs in from the configured credentials and saves the result.
+
 ## 1.2.2 — 2026-12-01
 
 **Add-on**

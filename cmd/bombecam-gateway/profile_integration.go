@@ -181,6 +181,25 @@ func runGatewayStartup(sm *SessionManager, stm *StreamManager, email, password, 
 	if waitForOsaioValues(sm, resume) {
 		return
 	}
+
+	// A saved profile with no account in it is not an installation in use: the
+	// add-on writes the file on its very first start, before any login exists,
+	// so on a later start with credentials in OSAIO_EMAIL/OSAIO_PASSWORD the
+	// start-up used to stop at "awaiting sign-in on the web page" and never try
+	// them. Sign in from those credentials instead of waiting for the page.
+	if len(prof.Accounts) == 0 && email != "" && password != "" {
+		if strings.TrimSpace(country) == "" {
+			sm.SetStatus(SessionStatusUnavailable, "OSAIO_COUNTRY is required for this account; no country was inferred")
+			return
+		}
+		fmt.Printf("[profile] the saved profile has no login; signing in from the configured credentials for %s...\n", email)
+		gen := osaioChanges.Load()
+		if !bootstrapProfileFromCredentials(ctx, sm, stm, pm, email, password, country, enrolledF, deviceSel) {
+			retryStartupAfterChange(gen, resume)
+		}
+		return
+	}
+
 	restoreGatewayState(ctx, sm, stm, pm, prof)
 }
 

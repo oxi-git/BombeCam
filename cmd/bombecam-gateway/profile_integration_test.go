@@ -331,6 +331,55 @@ func TestGateway_RestartRestoration_ExpiredTokenFallback(t *testing.T) {
 	}
 }
 
+func TestGateway_EmptyProfileStillSignsInFromCredentials(t *testing.T) {
+	// The add-on always creates the profile file on its first start, so by the
+	// time the Osaio keys are right the file exists and holds no account. That
+	// used to end the start-up with "awaiting sign-in on the web page" and the
+	// credentials from OSAIO_EMAIL/OSAIO_PASSWORD were never tried, because the
+	// only path that reads them runs when no profile exists at all.
+	tmpDir := t.TempDir()
+	profilePath := filepath.Join(tmpDir, "profile.enc")
+	key := []byte("01234567890123456789012345678901")
+
+	server, serverURL := setupMockCloudServer(t, nil, nil)
+	defer server.Close()
+
+	// A saved profile with no account in it, exactly what the add-on leaves.
+	pm := profile.NewManager(profilePath, key)
+	if err := pm.Save(context.Background(), &profile.Profile{
+		Version:   1,
+		CreatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("failed to pre-seed empty profile: %v", err)
+	}
+
+	*profilePathFlag = profilePath
+	*profileKeyFlag = string(key)
+	*profileKeyFileFlag = ""
+
+	sm := NewSessionManager("1", "phone-1", testServerKey)
+	sm.Cloud().Web = serverURL
+	sm.Cloud().GlobalBase = serverURL
+	stm := NewStreamManager(sm.Cloud(), "rtsp://127.0.0.1:8554", "http://127.0.0.1:8888", nil, false, "ffmpeg")
+	stm.SetSessionRegistry(NewSessionRegistry(sm, sm.Country(), sm.PhoneCode(), testServerKey))
+	setCurrentStreamManager(stm)
+	t.Cleanup(func() { setCurrentStreamManager(nil) })
+	defer stm.CloseAll()
+
+	runGatewayStartup(sm, stm, "newuser@example.com", "SecretPass123", "1", "mock-uuid-001", "", "127.0.0.1:8654")
+
+	login, ok := currentStreamManager().Registry().Get("newuser@example.com")
+	if !ok {
+		t.Fatalf("login newuser@example.com has no session after start-up; status: %+v", sm.GetStatus())
+	}
+	if !login.IsAuthenticated() {
+		t.Fatalf("expected session to be authenticated, status: %+v", currentStreamManager().Registry().Status())
+	}
+	if _, ok := stm.GetCamera("mock-uuid-001"); !ok {
+		t.Fatalf("expected camera mock-uuid-001 enrolled in StreamManager")
+	}
+}
+
 func TestGateway_TamperedProfileRejection(t *testing.T) {
 	tmpDir := t.TempDir()
 	profilePath := filepath.Join(tmpDir, "profile.enc")
