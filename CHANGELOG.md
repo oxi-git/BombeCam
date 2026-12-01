@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-01
 
 **Add-on**
 - **The firewall runs inside the add-on.** `bombecam-net` now ships in the add-on image and `run.sh` starts it as a child of the gateway, so Home Assistant OS no longer needs `nft -f` rules typed in over SSH, and the cameras' block survives an add-on restart because the rules stay in the kernel. It is off by default: turn on **Block cloud video here** and list the cameras as `NAME=MAC` under **Camera MAC addresses**. The add-on asks for `NET_ADMIN` and `NET_RAW`, which is what loading a ruleset and reading MAC addresses needs.
