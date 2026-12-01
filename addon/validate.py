@@ -30,6 +30,7 @@ CONFIG_KEYS = {
     "host_network",
     "ingress",
     "init",
+    "privileged",
     "options",
     "schema",
 }
@@ -47,6 +48,26 @@ REQUIRED_CONFIG_KEYS = {
 KNOWN_ARCH = {"amd64", "aarch64", "armv7", "armhf", "i386"}
 STARTUP_VALUES = {"initialize", "system", "services", "application", "once"}
 BOOT_VALUES = {"auto", "manual"}
+# Linux capabilities the Supervisor accepts in `privileged`.
+KNOWN_CAPABILITIES = {
+    "AUDIT_WRITE",
+    "BPF",
+    "CHECKPOINT_RESTORE",
+    "DAC_READ_SEARCH",
+    "IPC_LOCK",
+    "MKNOD",
+    "NET_ADMIN",
+    "NET_RAW",
+    "PERFMON",
+    "SETFCAP",
+    "SYS_ADMIN",
+    "SYS_MODULE",
+    "SYS_NICE",
+    "SYS_PTRACE",
+    "SYS_RAWIO",
+    "SYS_RESOURCE",
+    "SYS_TIME",
+}
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 SCHEMA_TYPES = {"str", "bool", "int", "float", "password", "email", "port", "url", "list"}
@@ -128,6 +149,14 @@ def check_config() -> dict:
         config.get("init", False) is False,
         "addon/config.yaml: init must be false; run.sh supervises both processes",
     )
+
+    # The firewall writes nftables rules and reads MAC addresses, so the two
+    # capabilities it needs are listed explicitly instead of relying on
+    # Docker's defaults, which the Supervisor may shrink.
+    privileged = config.get("privileged") or []
+    check(isinstance(privileged, list), "addon/config.yaml: privileged must be a list of capabilities")
+    for name in privileged if isinstance(privileged, list) else []:
+        check(name in KNOWN_CAPABILITIES, f"addon/config.yaml: unknown capability {name!r}")
 
     options = config.get("options") or {}
     schema = config.get("schema") or {}
@@ -227,6 +256,24 @@ def check_dockerfile() -> None:
     check("bluenviron/mediamtx:1.9.3" in text, "addon/Dockerfile: must take MediaMTX from the pinned bluenviron/mediamtx:1.9.3")
     check('ENTRYPOINT ["/usr/local/bin/run.sh"]' in text, "addon/Dockerfile: must start run.sh")
     check("bash " in text, "addon/Dockerfile: must install bash for run.sh")
+    # Every binary the entrypoint can start must be copied into the image, or
+    # the add-on fails at run time after the long compile. chmod and EXPOSE
+    # also name the binaries, so the COPY line is what has to be there.
+    run = (ADDON / "run.sh").read_text(encoding="utf-8") if (ADDON / "run.sh").is_file() else ""
+    for binary in sorted(set(re.findall(r"/usr/local/bin/([a-z][a-z0-9-]*)", run))):
+        if binary == "run.sh":
+            continue
+        check(
+            re.search(rf"^COPY .*/{re.escape(binary)} /usr/local/bin/{re.escape(binary)}\s*$",
+                      text, re.MULTILINE) is not None,
+            f"addon/Dockerfile: run.sh starts {binary}, which no COPY puts in the image",
+        )
+    # Anchored to the apk add line: the package names also appear in comments,
+    # so a plain substring test would pass with the package missing.
+    check(
+        re.search(r"^RUN apk add .*\bnftables\b", text, re.MULTILINE) is not None,
+        "addon/Dockerfile: must install nftables; the camera firewall loads its rules with nft",
+    )
     for name in ADDON_BUILD_FILES:
         check((ADDON / name).is_file(), f"addon/{name}: missing")
 

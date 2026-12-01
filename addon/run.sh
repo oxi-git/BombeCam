@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# BombeCam add-on entrypoint: starts MediaMTX and the BombeCam gateway in the
-# host's network namespace, then keeps both alive until the add-on stops.
+# BombeCam add-on entrypoint: starts MediaMTX, the BombeCam gateway and, when
+# enabled, the local camera firewall in the host's network namespace, then
+# keeps them alive until the add-on stops.
 #
 # Options come from /data/options.json, which the Supervisor writes on every
 # start and every time the user saves the add-on configuration. It is a flat
@@ -14,13 +15,20 @@ OPTIONS=/data/options.json
 # json_option NAME DEFAULT -> prints the top-level value of NAME, or DEFAULT
 # when the key is missing or empty. An option never contains a quote, so the
 # value is either quoted or runs to the next comma or closing brace.
+#
+# grep -o finds that one key-value pair instead of letting sed match from the
+# first key to the last: with several options on one line a greedy pattern
+# captures nothing and every option silently falls back to its default.
 json_option() {
     local name="$1" fallback="$2" match value
     if [ -r "$OPTIONS" ]; then
         match="$(tr -d '\n' < "$OPTIONS" \
-            | sed -n "s/.*\"${name}\"[[:space:]]*:[[:space:]]*\(\"[^\"]*\"\|[^,}]*\).*/\1/p")"
+            | grep -o "\"${name}\"[[:space:]]*:[[:space:]]*\(\"[^\"]*\"\|[^,}]*\)" \
+            | head -1 \
+            | sed "s/^\"${name}\"[[:space:]]*:[[:space:]]*//")"
         value="${match#\"}"
         value="${value%\"}"
+        value="$(printf '%s' "$value" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
         if [ -n "$value" ]; then
             printf '%s\n' "$value"
             return
@@ -53,6 +61,11 @@ VIDEO_ONLY_DEVICES="$(json_option video_only_devices "")"
 TIMEZONE="$(json_option timezone "")"
 TIMEZONE_OFFSET="$(json_option timezone_offset "")"
 RETENTION_DAYS="$(json_option recording_retention_days 0)"
+LOCAL_FIREWALL="$(json_bool local_firewall false)"
+CAMERA_MAC="$(json_option camera_mac "")"
+OSAIO_REGION="$(json_option region "")"
+BLOCK_STREAM_SETUP="$(json_bool block_stream_setup false)"
+LAN_IP="$(json_option lan_ip "")"
 
 CONFIG=/opt/bombecam/mediamtx.yml
 if [ "$(json_bool recording_enabled true)" = "1" ]; then
@@ -61,12 +74,50 @@ fi
 
 # MediaMTX writes its recordings here; the gateway serves them from the same
 # folder (BOMBECAM_RECORDINGS_DIR) as the per-camera latest recording. The
-# profile, the operator tokens and any saved keys live in /var/lib/bombecam.
-mkdir -p /recordings /var/lib/bombecam
+# profile, the operator tokens, any saved keys and the firewall's saved
+# setting live under /data so they survive an add-on update.
+mkdir -p /recordings /var/lib/bombecam /data/bombecam-net
+
+# Children are tracked as "name:pid" so the supervisor can name the one that
+# exited, and so a later start does not have to renumber the list.
+CHILDREN=()
+
+# spawn NAME COMMAND... -> starts the command and remembers its PID.
+spawn() {
+    local name="$1" pid
+    shift
+    "$@" &
+    # $! must be read before anything else runs: the echo below would
+    # otherwise leave a different (or empty) PID in the list.
+    pid=$!
+    CHILDREN+=("$name:$pid")
+    echo "[addon] $name started (pid $pid)"
+}
+
+# stop sends SIGTERM to every child, then waits for them. bombecam-net leaves
+# its nftables rules in the kernel on purpose, so a restart does not unblock
+# the cameras even for a moment.
+stop() {
+    local entry pid
+    trap - TERM INT
+    # set -e is on for the start-up checks, but a child that already exited
+    # makes kill and wait return non-zero; without this the function aborts
+    # halfway and leaves the other children running as orphans.
+    set +e
+    for entry in "${CHILDREN[@]}"; do
+        pid="${entry#*:}"
+        kill -TERM "$pid" 2>/dev/null || true
+    done
+    for entry in "${CHILDREN[@]}"; do
+        pid="${entry#*:}"
+        wait "$pid" 2>/dev/null || true
+    done
+}
+
+trap stop TERM INT
 
 echo "[addon] MediaMTX starting with $(basename "$CONFIG")"
-/usr/local/bin/mediamtx "$CONFIG" &
-MEDIAMTX_PID=$!
+spawn mediamtx /usr/local/bin/mediamtx "$CONFIG"
 
 # The gateway publishes into MediaMTX and calls its API; give it a moment so
 # the first camera start does not race the RTSP listener.
@@ -81,8 +132,6 @@ export BOMBECAM_HEADLESS=true
 export BOMBECAM_NO_MEDIAMTX_SUPERVISOR=true
 export BOMBECAM_MEDIAMTX_API=http://127.0.0.1:9997
 export BOMBECAM_RTSP_PUBLISH_BASE=rtsp://127.0.0.1:8554
-export OSAIO_HLS_BASE=http://127.0.0.1:8888
-export BOMBECAM_WEBRTC_BASE=http://127.0.0.1:8889
 export CONTROL_TRANSPORT="$CONTROL_TRANSPORT"
 export MOSQUITTO_URL="$MQTT_URL"
 export STRICT_MANUAL="$STRICT_MANUAL"
@@ -97,21 +146,59 @@ export BOMBECAM_RECORDINGS_RETENTION_DAYS="$RETENTION_DAYS"
 export BOMBECAM_PROFILE_PATH=/data/bombecam/profile.enc
 export BOMBECAM_PROFILE_KEY_FILE=/data/bombecam/profile.key
 
+# Stream addresses handed to other devices must name the machine, not
+# 127.0.0.1: an NVR or a Home Assistant pane cannot reach the add-on's
+# loopback. lan_ip is optional, so a single-host install keeps working.
+if [ -n "$LAN_IP" ]; then
+    export OSAIO_HLS_BASE="http://${LAN_IP}:8888"
+    export BOMBECAM_WEBRTC_BASE="http://${LAN_IP}:8889"
+    export BOMBECAM_RTSP_CONSUMER_BASE="rtsp://${LAN_IP}:8554"
+else
+    export OSAIO_HLS_BASE=http://127.0.0.1:8888
+    export BOMBECAM_WEBRTC_BASE=http://127.0.0.1:8889
+fi
+
 echo "[addon] gateway starting on ${OSAIO_HTTP}"
-/usr/local/bin/bombecam-gateway &
-GATEWAY_PID=$!
+spawn gateway /usr/local/bin/bombecam-gateway
 
-# Stop both together: if either exits, the add-on stops so the Supervisor can
-# show the failure instead of leaving half a stack running.
-stop() {
-    trap - TERM INT
-    kill -TERM "$MEDIAMTX_PID" "$GATEWAY_PID" 2>/dev/null || true
-    wait "$MEDIAMTX_PID" "$GATEWAY_PID" 2>/dev/null || true
-}
-trap stop TERM INT
+# The local firewall is optional: without it the cameras keep reaching Osaio
+# for everything, and the gateway's Privacy tab reports no local backend.
+if [ "$LOCAL_FIREWALL" = "1" ]; then
+    if [ -z "$CAMERA_MAC" ]; then
+        echo "[addon] local_firewall is on but camera_mac is empty; not starting the firewall"
+    else
+        export BOMBECAM_STATE_DIR=/data/bombecam-net
+        export CAMERA_MAC
+        export BOMBECAM_NET_API_HOST=127.0.0.1
+        export BOMBECAM_NET_API_PORT=8653
+        if [ -n "$OSAIO_REGION" ]; then
+            export BOMBECAM_REGION="$OSAIO_REGION"
+        fi
+        export BOMBECAM_BLOCK_STREAM_SETUP="$BLOCK_STREAM_SETUP"
+        echo "[addon] camera firewall starting for ${CAMERA_MAC}"
+        spawn firewall /usr/local/bin/bombecam-net daemon
+    fi
+fi
 
-wait -n "$MEDIAMTX_PID" "$GATEWAY_PID"
-STATUS=$?
-stop
-echo "[addon] a process exited (status ${STATUS}); stopping"
-exit "$STATUS"
+# Wait for the first child to exit, then stop the others. The add-on stays up
+# while all of them run, and the Supervisor sees the failure instead of a
+# stack that is only half alive.
+#
+# `wait` returns the child's exit status, so a failing child would make
+# set -e abort the script right there, before stop() runs: the other children
+# would survive as orphans holding the ports. Hence the `|| STATUS=$?`, which
+# both reads the status and keeps errexit quiet.
+echo "[addon] supervising ${#CHILDREN[@]} process(es)"
+while :; do
+    for entry in "${CHILDREN[@]}"; do
+        pid="${entry#*:}"
+        if ! kill -0 "$pid" 2>/dev/null; then
+            STATUS=0
+            wait "$pid" 2>/dev/null || STATUS=$?
+            echo "[addon] ${entry%%:*} exited (status ${STATUS}); stopping"
+            stop
+            exit "$STATUS"
+        fi
+    done
+    sleep 2
+done

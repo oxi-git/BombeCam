@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Add-on**
+- **The firewall runs inside the add-on.** `bombecam-net` now ships in the add-on image and `run.sh` starts it as a child of the gateway, so Home Assistant OS no longer needs `nft -f` rules typed in over SSH, and the cameras' block survives an add-on restart because the rules stay in the kernel. It is off by default: turn on **Block cloud video here** and list the cameras as `NAME=MAC` under **Camera MAC addresses**. The add-on asks for `NET_ADMIN` and `NET_RAW`, which is what loading a ruleset and reading MAC addresses needs.
+- **`lan_ip` for stream links.** Home Assistant and NVRs cannot reach the add-on's `127.0.0.1`, so the stream addresses handed out used to point at a host nobody else could open. Set the machine's LAN address and HLS, WebRTC and RTSP links use it; leave it empty and they stay on loopback, which is right for a single-machine install.
+- Optional **Osaio region** and **also block stream setup** options, passed to the firewall through `BOMBECAM_REGION` and `BOMBECAM_BLOCK_STREAM_SETUP`. The firewall's saved setting is kept in `/data`, so it survives an update.
+- `run.sh` now supervises the processes it starts: when one exits, the others are stopped and the child's exit status is reported to the Supervisor instead of the add-on staying half alive holding the ports.
+- **Fixed: every option silently read its default.** The reader matched from the first key to the last, so with more than one option in `options.json` it captured nothing and fell back — a saved `recording_enabled: false` still started in recording mode. Each key is now read on its own.
+- `addon/validate.py` checks that every binary `run.sh` starts is copied into the image and that `nftables` is installed, so the manifest and the image cannot drift apart again.
+
 **Friendly stream names**
 
 - **Named streams survive a slow camera and a reconnect.** A friendly path such as `test_camera` relays the camera-ID path through MediaMTX, which starts the relay only when someone reads it and closes it again once the last reader leaves. Those two windows were MediaMTX's defaults of 10 s. A camera that is still connecting, or a reader that reconnects after a short gap, now gets 60 s to start and the relay stays up for 60 s after the last reader, so an NVR or Home Assistant pane reconnects instead of failing. Existing paths are updated on the next sync; MediaMTX reports the values normalized (`1m0s`), and the sync compares against that form so it patches once rather than on every poll.

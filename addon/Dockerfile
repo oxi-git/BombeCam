@@ -42,6 +42,10 @@ RUN keyflag="$(go run ./tools/setup -ldflags)" && \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
     go build -buildvcs=false -trimpath -ldflags="-s -w ${keyflag}" \
     -o /out/bombecam-gateway ./cmd/bombecam-gateway
+# The optional local firewall. It has no build flags of its own.
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
+    go build -buildvcs=false -trimpath -ldflags="-s -w" \
+    -o /out/bombecam-net ./cmd/bombecam-net
 
 FROM ${BOMBECAM_BASE}
 LABEL \
@@ -50,14 +54,18 @@ LABEL \
     org.opencontainers.image.vendor="BombeCam" \
     org.opencontainers.image.licenses="MIT"
 # bash runs run.sh; ffmpeg gives the gateway its publisher and audio for the
-# browser view, so the same set the compose image installs.
-RUN apk add --no-cache bash ffmpeg ca-certificates tzdata \
+# browser view, so the same set the compose image installs. nftables and
+# iproute2 are for the optional camera firewall (bombecam-net), which loads its
+# rules with `nft -f -` and reads MAC addresses from the host's interfaces.
+RUN apk add --no-cache bash ffmpeg ca-certificates tzdata nftables iproute2 \
     && mkdir -p /opt/bombecam /recordings /var/lib/bombecam
 COPY --from=mediamtx /mediamtx /usr/local/bin/mediamtx
 COPY --from=gateway /out/bombecam-gateway /usr/local/bin/bombecam-gateway
+COPY --from=gateway /out/bombecam-net /usr/local/bin/bombecam-net
 COPY mediamtx.yml /opt/bombecam/mediamtx.yml
 COPY mediamtx.recording.yml /opt/bombecam/mediamtx.recording.yml
 COPY run.sh /usr/local/bin/run.sh
-RUN chmod +x /usr/local/bin/run.sh /usr/local/bin/mediamtx /usr/local/bin/bombecam-gateway
-EXPOSE 8654 8554 8888 8889 9997 8189
+RUN chmod +x /usr/local/bin/run.sh /usr/local/bin/mediamtx \
+    /usr/local/bin/bombecam-gateway /usr/local/bin/bombecam-net
+EXPOSE 8654 8653 8554 8888 8889 9997 8189
 ENTRYPOINT ["/usr/local/bin/run.sh"]

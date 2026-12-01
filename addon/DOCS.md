@@ -45,12 +45,54 @@ Opzioni principali, tutte nuovamente modificabili dopo l'installazione:
 | Trasporto controlli (`cloud` / `mqtt`) | `cloud` è quello stabile. `mqtt` è sperimentale e richiede un broker Mosquitto locale. |
 | Registra stream in locale | Attiva per conservare ogni stream come frammenti MP4 nell'archivio `recordings`. |
 | Giorni di conservazione | Scaduto il numero di giorni, le registrazioni vengono cancellate. `0` le conserva per sempre. |
+| Blocca il video nel cloud qui | Avvia il firewall delle telecamere dentro l'add-on. Vedi [Blocco del video nel cloud](#blocco-del-video-nel-cloud). |
+| MAC delle telecamere | `NOME=MAC` separati da virgola. Serve solo al firewall qui sopra. |
+| Regione Osaio (firewall) | Quali server Osaio il firewall lascia raggiungere. Vuoto usa la regione predefinita. |
+| Blocca anche l'avvio dello stream | Impedisce alla telecamera di raggiungere il server di stream-setup di Osaio. Quasi tutte poi non riescono ad avviare lo stream locale: lascialo spento. |
+| Indirizzo per gli altri dispositivi | L'indirizzo LAN di questa macchina, per esempio `192.168.1.12`. I link agli stream dati a Home Assistant e agli NVR lo usano. Vuoto li lascia su `127.0.0.1`, raggiungibile solo da qui. |
+
+## Blocco del video nel cloud
+
+L'add-on può tenere le telecamere sulla rete locale impedendo loro di mandare
+il video a Osaio, lasciando funzionare i comandi dell'app. Il firewall
+(`bombecam-net`) gira dentro l'add-on, quindi non serve più installarlo sul
+router né accedere alla macchina via SSH.
+
+1. Attiva **Blocca il video nel cloud qui**.
+2. In **MAC delle telecamere** scrivi `NOME=MAC`, per esempio
+   `portoncino=AA:BB:CC:DD:EE:FF`. Il MAC è quello dell'interfaccia della
+   telecamera sul tuo WiFi, non l'ID Osaio.
+3. Salva. Nell'add-on compare `[addon] camera firewall starting for ...`.
+
+Il firewall scrive regole `nftables` nello spazio di rete dell'host: è per
+questo che l'add-on chiede le capability `NET_ADMIN` e `NET_RAW`. Le regole
+restano nel kernel anche quando l'add-on si ferma, così un riavvio non
+sblocca le telecamere nemmeno per un istante. Spegnendo l'opzione, o
+disinstallando l'add-on, le regole vengono rimosse.
+
+Se attivi l'opzione senza compilare i MAC, l'add-on scrive un avviso nel log e
+parte lo stesso: il resto funziona, senza blocco.
+
+La verifica del firewall è nella pagina **Firewall** del gateway, che dice se
+le regole sono applicate e su quale backend.
+
+## Aggiornare senza SSH
+
+Gli aggiornamenti arrivano dal Supervisor: **Impostazioni → Add-on → BombeCam →
+Aggiorna**. Non serve più `docker compose pull` né una sessione SSH sulla
+macchina.
+
+Se sulla macchina gira ancora lo stack manuale (`bombecam-gateway`,
+`bombecam-firewall`, `bombecam-mediamtx`), fermalo prima di avviare l'add-on:
+entrambi usano le stesse porte (`8554`, `8888`, `8889`, `8654`) e con
+`network_mode: host` il secondo non parte.
 
 ## Porte usate (network host)
 
 | Porta | Servizio |
 |---|---|
 | 8654 | Pagina web e API di BombeCam |
+| 8653 | API del firewall locale (solo loopback) |
 | 8554 | RTSP |
 | 8888 | HLS |
 | 8889 | WebRTC (TCP) |

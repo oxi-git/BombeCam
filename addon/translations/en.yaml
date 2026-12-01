@@ -54,3 +54,18 @@ configuration:
   recording_retention_days:
     name: Keep recordings for
     description: Days before recordings are deleted. 0 keeps them forever.
+  local_firewall:
+    name: Block cloud video here
+    description: Runs the camera firewall inside this add-on, in the host's network. The cameras keep their app controls but stop sending video to Osaio. Needs the cameras' MAC addresses below.
+  camera_mac:
+    name: Camera MAC addresses
+    description: Comma-separated, as NAME=MAC, for example front_door=AA:BB:CC:DD:EE:FF. Only used when Block cloud video here is on.
+  region:
+    name: Osaio region
+    description: Which Osaio servers the firewall allows for a camera. Leave empty to use the default region. Only used when Block cloud video here is on.
+  block_stream_setup:
+    name: Also block stream setup
+    description: Stops the cameras reaching Osaio's stream-setup server. Most cameras then fail to start a local stream, so leave it off unless you know your model works without it.
+  lan_ip:
+    name: Address for other devices
+    description: The machine's LAN address, for example 192.168.1.12. Stream links handed to Home Assistant and NVRs use it. Empty keeps them on 127.0.0.1, which only this machine can reach.

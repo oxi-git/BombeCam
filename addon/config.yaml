@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.0.0"
+version: "1.1.0"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
@@ -12,6 +12,13 @@ boot: auto
 host_network: true
 ingress: false
 init: false
+# The optional local firewall (bombecam-net) writes nftables rules in the
+# host's network namespace to keep the cameras off Osaio's cloud. It needs
+# NET_ADMIN to load a ruleset and NET_RAW to see the cameras' MAC addresses.
+# Listed explicitly: the Supervisor is moving to a smaller default set.
+privileged:
+  - NET_ADMIN
+  - NET_RAW
 options:
   admin_name: admin
   admin_password: ""
@@ -31,6 +38,11 @@ options:
   timezone_offset: ""
   recording_enabled: true
   recording_retention_days: 0
+  local_firewall: false
+  camera_mac: ""
+  region: ""
+  block_stream_setup: false
+  lan_ip: ""
 schema:
   admin_name: str
   admin_password: password
@@ -50,3 +62,8 @@ schema:
   timezone_offset: str
   recording_enabled: bool
   recording_retention_days: int(0,3650)
+  local_firewall: bool
+  camera_mac: str
+  region: list(|us|eu)
+  block_stream_setup: bool
+  lan_ip: str

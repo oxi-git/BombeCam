@@ -54,3 +54,18 @@ configuration:
   recording_retention_days:
     name: Elimina le registrazioni dopo
     description: Giorni prima di cancellare le registrazioni. 0 le conserva per sempre.
+  local_firewall:
+    name: Blocca il video nel cloud qui
+    description: Avvia il firewall delle telecamere dentro questo add-on, sulla rete dell'host. Le telecamere mantengono i comandi dell'app e smettono di mandare video a Osaio. Servono i MAC qui sotto.
+  camera_mac:
+    name: MAC delle telecamere
+    description: Separati da virgola, come NOME=MAC, per esempio portoncino=AA:BB:CC:DD:EE:FF. Usati solo con Blocca il video nel cloud qui attivo.
+  region:
+    name: Regione Osaio
+    description: Quali server Osaio il firewall lascia raggiungere alla telecamera. Vuoto usa la regione predefinita. Usata solo con Blocca il video nel cloud qui attivo.
+  block_stream_setup:
+    name: Blocca anche l'avvio dello stream
+    description: Impedisce alle telecamere di raggiungere il server di stream-setup di Osaio. Quasi tutte poi non riescono ad avviare lo stream locale, quindi lascialo spento se non sai che il tuo modello funziona lo stesso.
+  lan_ip:
+    name: Indirizzo per gli altri dispositivi
+    description: L'indirizzo LAN di questa macchina, per esempio 192.168.1.12. I link agli stream dati a Home Assistant e agli NVR lo usano. Vuoto li lascia su 127.0.0.1, raggiungibile solo da questa macchina.
