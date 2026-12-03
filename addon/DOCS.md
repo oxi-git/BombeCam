@@ -2,16 +2,15 @@
 
 BombeCam mette in locale le telecamere Osaio/Anticore: streaming RTSP, HLS e WebRTC
 sul tuo Home Assistant, senza passare dal cloud del produttore, con registrazione
-sul disco e ponte già pronto per l'integrazione Home Assistant.
+sul disco, con l'integrazione Home Assistant inclusa.
 
 ## Cosa include
 
 - **Gateway BombeCam** (il servizio che gestisce le telecamere)
 - **MediaMTX** (server streaming locale)
 - **Registrazione automatica** di ogni stream in MP4 frammentato
-- **Binding già configurato** per l'integrazione
-  [`ha-bombecam`](https://github.com/oxi-git/ha-bombecam), senza comandi da
-  terminale
+- **Integrazione Home Assistant inclusa nell'add-on** e copiata in automatico
+  in `custom_components` a ogni avvio, senza comandi da terminale
 
 ## Prima di iniziare
 
@@ -51,6 +50,7 @@ Opzioni principali, tutte nuovamente modificabili dopo l'installazione:
 | Blocca anche l'avvio dello stream | Impedisce alla telecamera di raggiungere il server di stream-setup di Osaio. Quasi tutte poi non riescono ad avviare lo stream locale: lascialo spento. |
 | Indirizzo per gli altri dispositivi | L'indirizzo LAN di questa macchina, per esempio `192.168.1.12`. I link agli stream dati a Home Assistant e agli NVR lo usano. Vuoto li lascia su `127.0.0.1`, raggiungibile solo da qui. |
 | Nomi aggiuntivi | Nomi separati da virgola a cui il gateway risponde, per esempio `bombecam.home.arpa`. Vedi [Aprire la pagina con un nome](#aprire-la-pagina-con-un-nome). |
+| Installa l'integrazione Home Assistant | Copia l'integrazione dentro `custom_components` a ogni avvio. Lasciala accesa salvo che tu la gestisca da HACS. |
 
 ## Blocco del video nel cloud
 
@@ -122,9 +122,23 @@ entrambi usano le stesse porte (`8554`, `8888`, `8889`, `8654`) e con
 
 ## Integrazione Home Assistant
 
-Una volta trovato il gateway con **Aggiungi integrazione → BombeCam**, l'add-on
-chiede solo l'indirizzo del gateway e i credenziali amministratore: il token API
-viene generato in automatico, senza `curl` e senza passare dalla riga di comando.
+L'add-on porta con sé l'integrazione `bombecam` e la copia in
+`/config/custom_components/bombecam` all'avvio, quindi non serve installare
+nulla a mano: avvia l'add-on, riavvia Home Assistant, poi vai in
+**Impostazioni → Dispositivi e servizi → Aggiungi integrazione → BombeCam**.
+Se nel log vedi `integration files missing from the image`, la build non
+contiene le sorgenti dell'integrazione.
+
+L'add-on non tocca una copia già presente che non ha installato lui (per
+esempio una messa da HACS o a mano): in quel caso il log dice
+`leaving it alone` e continua. Puoi disattivare del tutto la copia
+automatica con l'opzione **Installa l'integrazione Home Assistant**.
+
+Una volta trovata da Home Assistant, l'integrazione chiede solo l'indirizzo
+del gateway e le credenziali amministratore: il token API viene generato in
+automatico, senza `curl` e senza passare dalla riga di comando. Se aggiorni
+l'add-on e l'integrazione cambia, il gateway installa la nuova copia al
+prossimo avvio; serve un riavvio di Home Assistant per caricarla.
 
 L'esposizione nel contesto Home Assistant comprende per ogni telecamera:
 
@@ -162,5 +176,5 @@ volume `recordings` finché non cancelli l'add-on anche dal punto di vista dei d
 ## Link
 
 - Sorgenti e segnalazioni: <https://github.com/oxi-git/BombeCam>
-- Integrazione Home Assistant: <https://github.com/oxi-git/ha-bombecam>
+- L'integrazione Home Assistant vive nello stesso repository: <https://github.com/oxi-git/BombeCam/tree/main/custom_components/bombecam>
 - Progetto originario: <https://github.com/Fever-r/BombeCam>

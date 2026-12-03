@@ -7,7 +7,10 @@
 #   - .github/workflows/addon.yml builds from the top of the repository and
 #     copies the same three files next to the sources;
 # either way they end up in the root of the context it builds. That is why the
-# COPY lines at the bottom name them without a folder.
+# COPY lines at the bottom name them without a folder. The bundled Home
+# Assistant integration is included the same way: Supervisor installs pull the
+# CI-built image, which is built from the repository root. Building by hand
+# from this folder alone will miss it, and run.sh then just skips the sync.
 #
 # One image holds both processes the gateway expects to find on localhost:
 # MediaMTX (RTSP/HLS/WebRTC) and the BombeCam gateway that publishes the
@@ -64,6 +67,7 @@ COPY --from=gateway /out/bombecam-gateway /usr/local/bin/bombecam-gateway
 COPY --from=gateway /out/bombecam-net /usr/local/bin/bombecam-net
 COPY mediamtx.yml /opt/bombecam/mediamtx.yml
 COPY mediamtx.recording.yml /opt/bombecam/mediamtx.recording.yml
+COPY custom_components /opt/bombecam/custom_components
 COPY run.sh /usr/local/bin/run.sh
 RUN chmod +x /usr/local/bin/run.sh /usr/local/bin/mediamtx \
     /usr/local/bin/bombecam-gateway /usr/local/bin/bombecam-net

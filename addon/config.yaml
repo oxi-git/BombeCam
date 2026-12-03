@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.2.6"
+version: "1.3.0"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
@@ -16,6 +16,11 @@ boot: auto
 host_network: true
 ingress: false
 init: false
+# The add-on copies its bundled Home Assistant integration into /config on
+# start (config:rw). This is what makes a one-shot install work: add-on from
+# the store, restart Home Assistant, done.
+map:
+  - config:rw
 # The optional local firewall (bombecam-net) writes nftables rules in the
 # host's network namespace to keep the cameras off Osaio's cloud. It needs
 # NET_ADMIN to load a ruleset and NET_RAW to see the cameras' MAC addresses.
@@ -48,6 +53,7 @@ options:
   block_stream_setup: false
   lan_ip: ""
   allowed_hosts: ""
+  install_integration: true
 schema:
   admin_name: str
   admin_password: password
@@ -76,3 +82,4 @@ schema:
   block_stream_setup: bool
   lan_ip: str
   allowed_hosts: str
+  install_integration: bool

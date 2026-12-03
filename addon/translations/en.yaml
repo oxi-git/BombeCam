@@ -72,3 +72,6 @@ configuration:
   allowed_hosts:
     name: Extra hostnames
     description: Comma-separated names the gateway answers to, for example bombecam.home.arpa. The gateway only knows localhost and IP addresses, so any other name needs to be listed here or the page answers "forbidden_host".
+  install_integration:
+    name: Install the Home Assistant integration
+    description: Copies the bundled BombeCam integration into /config/custom_components when the add-on starts. A copy you installed yourself (for example via HACS) is left alone. Restart Home Assistant after the first install or after an update.

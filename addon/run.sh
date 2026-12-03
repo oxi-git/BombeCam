@@ -67,6 +67,31 @@ OSAIO_REGION="$(json_option region "")"
 BLOCK_STREAM_SETUP="$(json_bool block_stream_setup false)"
 LAN_IP="$(json_option lan_ip "")"
 ALLOWED_HOSTS="$(json_option allowed_hosts "")"
+INSTALL_INTEGRATION="$(json_bool install_integration true)"
+
+# The add-on image carries the Home Assistant integration under
+# /opt/bombecam/custom_components. Sync it into the Home Assistant config so
+# that installing the add-on is all that is needed; a copy the user installed
+# themselves (HACS, manual, a packager) is left alone. The add-on has write
+# access to /config because of the \`map: config:rw\` in config.yaml. Home
+# Assistant loads the component only at start-up, so a fresh install needs a
+# restart of Home Assistant itself before the entities appear.
+if [ "$INSTALL_INTEGRATION" = "1" ]; then
+    SRC=/opt/bombecam/custom_components/bombecam
+    DST=/config/custom_components/bombecam
+    MARKER=.bombecam-addon-managed
+    if [ ! -d "$SRC" ]; then
+        echo "[addon] integration files missing from the image; skipping install"
+    elif [ -e "$DST" ] && [ ! -f "$DST/$MARKER" ]; then
+        echo "[addon] $DST exists and was not installed by this add-on; leaving it alone"
+    else
+        rm -rf "$DST"
+        mkdir -p /config/custom_components
+        cp -a "$SRC" "$DST"
+        : > "$DST/$MARKER"
+        echo "[addon] BombeCam integration installed into Home Assistant's custom_components; restart Home Assistant to (re)load it"
+    fi
+fi
 
 CONFIG=/opt/bombecam/mediamtx.yml
 if [ "$(json_bool recording_enabled true)" = "1" ]; then
