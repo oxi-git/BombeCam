@@ -36,6 +36,7 @@ The **Source code** archives that GitHub adds to every release are for [building
 - [Server key and app ID](#server-key-and-app-id)
 - [The web page](#the-web-page)
 - [Using the streams (Frigate, Home Assistant, VLC)](#using-the-streams-frigate-home-assistant-vlc)
+- [Home Assistant](#home-assistant)
 - [How BombeCam works](#how-bombecam-works)
 - [Block cloud video](#block-cloud-video)
 - [Security and privacy](#security-and-privacy)
@@ -180,6 +181,16 @@ The **Streams & ports** tab lists each camera's addresses. **Full Frigate / Home
 - **Another device can't connect?** Allow `mediamtx.exe` (streams) and `bombecam.exe` (snapshots) through Windows Firewall on **Private** networks. If Windows treats your home network as **Public**, the page warns you; change it under **Settings → Network & internet → (your connection) → Network profile type → Private**.
 - **Quick check:** in VLC use **Media → Open Network Stream** with the RTSP address, or run `ffprobe -rtsp_transport tcp rtsp://...`.
 
+## Home Assistant
+
+The repository ships a Home Assistant integration in `custom_components/bombecam`, and the add-on installs it for you.
+
+**With the add-on (recommended).** Install the BombeCam add-on in Home Assistant and start it. On every start the add-on copies the integration shipped in its image into `/config/custom_components/bombecam`, unless you placed a copy there yourself (then it is left alone and the log says so). Restart Home Assistant once, then **Settings → Devices & services → Add integration → BombeCam**. Enter the add-on's address (`http://<home-assistant-ip>:8654`) and your BombeCam admin credentials; the integration mints its own API token, no manual token step. Each camera becomes a device with a camera entity (RTSP), motion/sound sensors, night vision, status light, spotlight, pan/tilt buttons and a stream-online binary sensor. The add-on option `install_integration: false` turns the copy step off.
+
+**Without the add-on.** Add this repository as a custom repository in HACS, or copy `custom_components/bombecam` into `/config/custom_components/` yourself, restart Home Assistant and add the integration as above; point it at wherever the BombeCam gateway listens.
+
+The integration↔gateway contract and entity list are in [docs/technical/HA_INTEGRATION.md](docs/technical/HA_INTEGRATION.md); a ready-made dashboard card is in [docs/examples/webcam-card.yaml](docs/examples/webcam-card.yaml).
+
 ## How BombeCam works
 
 | | Path |
@@ -316,6 +327,9 @@ go test ./...                   # tests (some need FFmpeg, MediaMTX or root; see
 | Path | Contents |
 |---|---|
 | `cmd/bombecam-gateway` | The gateway: HTTP API, embedded web page, camera sessions, streams, controls, Frigate/Home Assistant output, tray icon. |
+| `custom_components/bombecam` | The Home Assistant integration this repository also ships. Installed into Home Assistant by the add-on, or manually. |
+| `addon/` | The Home Assistant add-on (gateway + MediaMTX), its config, docs and changelog. |
+| `tests/ha` | Python tests for the Home Assistant integration (pytest). |
 | `pkg/bridge` | Osaio cloud client, WebRTC session with the camera, depacketizer, built-in RTSP publisher, talk audio. |
 | `pkg/osaiovalue`, `pkg/serverkey` | The server key and app ID: the values built into a binary (set at build time) and the ways to replace them. The app ID's part is in `pkg/bridge`. |
 | `tools/setup`, `internal/buildkey`, `internal/obscure` | Saves the Osaio server key and app ID that builds include (`osaio-setup.txt`) and passes them, obscured, to the linker. |
@@ -329,7 +343,7 @@ go test ./...                   # tests (some need FFmpeg, MediaMTX or root; see
 | `cmd/bombecam-verify`, `pkg/verifier`, `pkg/prober` | Checks a Linux router's rules with real traffic. |
 | `cmd/bombecam-policy`, `cmd/bombecam-certgen` | Print the compiled policy; generate TLS material for the experimental local MQTT mode. |
 | `deploy/` | Docker Compose files, MediaMTX configuration, Linux boot guard. |
-| `tests/` | End-to-end tests with a mock Osaio cloud, and router tests against real kernel traffic. |
+| `tests/` | End-to-end Go tests with a mock Osaio cloud, and router tests against real kernel traffic. |
 | `internal/version` | The release version. |
 | `tools/release`, `.github/workflows` | Builds the release downloads; CI and the tag-triggered release workflow. |
 
