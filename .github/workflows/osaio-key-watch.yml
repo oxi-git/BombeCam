@@ -1,0 +1,85 @@
+name: Osaio key watch
+
+# Check whether the upstream gateway binary still ships the same Osaio key
+# pair the release builds bake in. Never prints, stores or commits the
+# values; it only compares a digest of the obscured blobs found in the
+# upstream binary with the OSAIO_KEYS_DIGEST repository variable.
+#
+# GitHub cannot write repository secrets from a workflow, so this job does
+# not rotate anything itself: when the pair changed it opens (or updates) a
+# single tracking issue, and the maintainer runs
+#
+#   go run ./tools/osaiokeys -set ./bombecam-gateway
+#
+# locally, then cuts a release. See docs/technical/OSAIO_KEY_WATCH.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  variables: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Extract the pair digest from the upstream binary
+        id: keys
+        run: |
+          set -e
+          docker pull ghcr.io/fever-r/bombecam-gateway:latest
+          cid="$(docker create ghcr.io/fever-r/bombecam-gateway:latest)"
+          docker cp "$cid:/usr/local/bin/bombecam-gateway" ./bombecam-gateway-upstream
+          docker rm "$cid" >/dev/null
+          digest="$(go run ./tools/osaiokeys -digest ./bombecam-gateway-upstream)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Compare with the stored digest
+        id: cmp
+        env:
+          KNOWN: ${{ vars.OSAIO_KEYS_DIGEST }}
+          NEW: ${{ steps.keys.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$KNOWN" ]; then
+            gh variable set OSAIO_KEYS_DIGEST --body "$NEW"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "seeded OSAIO_KEYS_DIGEST; nothing to report"
+          elif [ "$KNOWN" = "$NEW" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "upstream still ships the same Osaio pair"
+          else
+            gh variable set OSAIO_KEYS_DIGEST --body "$NEW"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Report a rotation
+        if: steps.cmp.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh label create osaio-keys --color 1d76db \
+            --description "Osaio key rotation tracking" --force || true
+          body="The upstream gateway binary no longer carries the Osaio key pair that the OSAIO_SERVER_KEY and OSAIO_APP_ID secrets were set from. Release builds made from now on would sign requests Osaio may refuse (1005).
+
+             To refresh:
+
+             docker pull ghcr.io/fever-r/bombecam-gateway:latest
+             cid=\$(docker create ghcr.io/fever-r/bombecam-gateway:latest)
+             docker cp \$cid:/usr/local/bin/bombecam-gateway ./bombecam-gateway
+             docker rm \$cid >/dev/null
+             go run ./tools/osaiokeys -set ./bombecam-gateway
+
+             then cut a new release. Existing releases keep the old pair."
+          existing="$(gh issue list --label osaio-keys --state open --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still rotated as of $(date -u +%Y-%m-%d): $body"
+          else
+            gh issue create --title "Upstream Osaio key pair changed" --label osaio-keys --body "$body"
+          fi
