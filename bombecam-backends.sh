@@ -279,9 +279,9 @@ elif [ -z "$OLD_BLOBS" ]; then
 else
 	say "  l'immagine in uso ha la chiave compilata dentro: va recuperata dal binario."
 	rm -rf "$tmpd"
-	# Il recupero vive in ha-bombecam-recupera-chiave.sh: usa docker cp + docker
+	# Il recupero vive in bombecam-recupera-chiave.sh: usa docker cp + docker
 	# exec, perché il daemon dell'host non può montare /root (radice read-only).
-	RECUPERA="$(cd "$(dirname "$0")" && pwd)/ha-bombecam-recupera-chiave.sh"
+	RECUPERA="$(cd "$(dirname "$0")" && pwd)/bombecam-recupera-chiave.sh"
 	if [ -x "$RECUPERA" ]; then
 		say "  eseguo $RECUPERA"
 		if ! OUT_DIR="$BUILD_BASE/BombeCam-backup" "$RECUPERA"; then
@@ -298,7 +298,7 @@ else
 	elif [ "${ALLOW_MISSING_KEY:-0}" = "1" ]; then
 		warn "ALLOW_MISSING_KEY=1: proseguo senza chiave. Dovrai reinserirla in Settings (Server key / App ID)."
 	else
-		die "chiave Osaio non recuperata. Il container attuale non è stato toccato. Metti ha-bombecam-recupera-chiave.sh accanto a questo script e rilancia."
+		die "chiave Osaio non recuperata. Il container attuale non è stato toccato. Metti bombecam-recupera-chiave.sh accanto a questo script e rilancia."
 	fi
 fi
 rm -rf "$tmpd"

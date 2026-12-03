@@ -1,14 +1,14 @@
 #!/usr/bin/env sh
 # =============================================================================
 # Scrive $OUT_DIR/osaio-setup.txt con i valori Osaio offuscati letti da
-# un'immagine BombeCam gateway, così ha-bombecam-backends.sh non ne perde la
+# un'immagine BombeCam gateway, così bombecam-backends.sh non ne perde la
 # chiave tra una build e l'altra.
 #
 # I valori restano offuscati (internal/obscure): lo script copia i blob
 # 'obs1.*' dal binario e li assegna a server_key e app_id.
 #
 # Uso:
-#   OUT_DIR=/root/bc/BombeCam-backup [IMAGE=bombecam-gateway:local] ./ha-bombecam-recupera-chiave.sh
+#   OUT_DIR=/root/bc/BombeCam-backup [IMAGE=bombecam-gateway:local] ./bombecam-recupera-chiave.sh
 # =============================================================================
 set -eu
 
