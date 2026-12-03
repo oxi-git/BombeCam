@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 2026-12-04
+
+**Add-on**
+- **The add-on now installs the Home Assistant integration itself.** The BombeCam custom integration (camera, PTZ, night vision, recording sensor) is part of this repository and ships inside the add-on image. On every start the integration is copied into `/config/custom_components/bombecam`, so installing the add-on is all that Home Assistant needs; restart Home Assistant to (re)load it. A copy already present in `custom_components` that the add-on did not install (for example via HACS) is left untouched, and the new **Install the Home Assistant integration** option turns the copy off. The add-on asks for `config: rw` for this; nothing else is widened.
+- The integration's documentation and issue tracker now point at this repository.
+
+**Repository**
+- The integration's source and tests moved into this repository from `oxi-git/ha-bombecam`; the suite runs here (`pytest`, `tests/ha/`) and the HA validation workflow (hassfest, HACS, pytest) runs on pushes and pull requests here.
+
 ## 1.2.6 — 2026-12-01
 
 **Gateway**

@@ -38,6 +38,7 @@ CONFIG_KEYS = {
     "watchdog",
     "options",
     "schema",
+    "map",
 }
 REQUIRED_CONFIG_KEYS = {
     "name",
