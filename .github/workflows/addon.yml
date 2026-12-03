@@ -64,7 +64,7 @@ jobs:
           # without a folder, the same way Home Assistant's add-on builder
           # sees its context.
           mkdir -p /tmp/context
-          cp -R cmd internal pkg tools web go.mod go.sum LICENSE /tmp/context/
+          cp -R cmd internal pkg tools web custom_components go.mod go.sum LICENSE /tmp/context/
           cp addon/Dockerfile addon/run.sh addon/mediamtx.yml \
              addon/mediamtx.recording.yml /tmp/context/
           if [ -f osaio-setup.txt ]; then cp osaio-setup.txt /tmp/context/; fi

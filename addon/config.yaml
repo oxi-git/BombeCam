@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.3.0"
+version: "1.3.1"
 slug: bombecam
 description: BombeCam gateway with MediaMTX, local recording and the Home Assistant bridge
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md

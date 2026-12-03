@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 — 2026-12-04
+
+**Release fix**
+- The v1.3.0 tag was cut before the release tool could verify it against the source version, and the add-on image build missed the `custom_components` tree it copies into itself. No functional change; the Home Assistant integration auto-install works from 1.3.1.
+
 ## 1.3.0 — 2026-12-04
 
 **Add-on**
