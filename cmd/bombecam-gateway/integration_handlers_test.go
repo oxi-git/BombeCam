@@ -330,7 +330,7 @@ func TestIntegrations_HomeAssistant_JSON(t *testing.T) {
 
 // TestHomeAssistantContractPinsAPI parses the raw /api/v1/integrations/
 // homeassistant answer as plain JSON and pins the exact field names the
-// Home Assistant integration (ha-bombecam) reads in api.py. Renaming any of
+// Home Assistant integration (custom_components/bombecam) reads in api.py. Renaming any of
 // these fields in a struct must fail this test, so the two projects stay in
 // step. This is a contract test, not a behaviour one: it does not care what
 // the values are, only that the field names survive.

@@ -1,0 +1,4 @@
+pytest-homeassistant-custom-component
+# Imported by the camera and stream components that the integration depends on.
+PyTurboJPEG
+av

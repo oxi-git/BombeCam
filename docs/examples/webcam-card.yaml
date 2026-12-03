@@ -1,0 +1,87 @@
+# BombeCam camera widget for a Home Assistant dashboard.
+#
+# Live stream at full width, with the small icon-only PTZ buttons and the
+# camera controls side by side underneath. Add it with Dashboard -> Edit ->
+# Add card -> Manual (YAML).
+#
+# Entity IDs follow the device name: the examples below assume a device named
+# "Ingresso", which gives camera.ingresso, button.ingresso_pan_left, and so on.
+# If your device has another name, replace "ingresso" with its slug. The device
+# page under Settings > Devices & services > BombeCam lists every entity ID.
+#
+# Notes:
+# - camera_view: live starts the camera stream as soon as the card is visible
+#   and Home Assistant closes it again when the view is left. A dashboard card
+#   cannot stream while the dashboard is closed.
+# - The PTZ buttons send one pulse of the configured length (Options -> PTZ
+#   pulse length, 400 ms by default). They do not keep moving while held.
+# - Change the outer grid to columns: 1 to stack the controls under the buttons.
+
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.ingresso
+    camera_view: live
+    fit_mode: cover
+    show_name: false
+    show_state: false
+    tap_action:
+      action: more-info
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: grid
+        columns: 4
+        square: true
+        cards:
+          - type: button
+            icon: mdi:arrow-left-bold
+            show_name: false
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.ingresso_pan_left
+
+          - type: button
+            icon: mdi:arrow-up-bold
+            show_name: false
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.ingresso_tilt_up
+
+          - type: button
+            icon: mdi:arrow-down-bold
+            show_name: false
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.ingresso_tilt_down
+
+          - type: button
+            icon: mdi:arrow-right-bold
+            show_name: false
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.ingresso_pan_right
+
+      - type: entities
+        title: Camera
+        entities:
+          - entity: switch.ingresso_status_light
+            name: Status light
+          - entity: switch.ingresso_spotlight
+            name: Spotlight
+          - entity: switch.ingresso_motion_detection
+            name: Motion detection
+          - entity: switch.ingresso_sound_detection
+            name: Sound detection
+          - entity: select.ingresso_night_vision
+            name: Night vision

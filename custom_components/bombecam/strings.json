@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to BombeCam",
+        "description": "Enter the address of the BombeCam gateway (for example http://192.0.2.10:8654) and the administrator credentials. No manual token: the gateway mints one for you.",
+        "data": {
+          "url": "Address",
+          "username": "Administrator name",
+          "password": "Administrator password",
+          "code": "Two-step code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "BombeCam sign-in required",
+        "description": "The gateway at {url} rejected the stored sign-in. Enter the administrator name and password.",
+        "data": {
+          "username": "Administrator name",
+          "password": "Administrator password",
+          "code": "Two-step code"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The gateway rejected these credentials.",
+      "cannot_connect": "Cannot reach the gateway; check the address.",
+      "unknown": "Unexpected error; see the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This gateway is already configured.",
+      "reauth_entry_missing": "The config entry no longer exists."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "BombeCam options",
+        "data": {
+          "scan_interval": "Polling interval",
+          "ptz_duration": "PTZ pulse duration"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "recordings": {
+        "name": "Recordings"
+      }
+    }
+  },
+  "issues": {
+    "shadow_readback_failed": {
+      "title": "Camera controls will not respond",
+      "description": "Camera settings are not reporting back. The camera stream may still work, but switch and select states will stay unknown. Check the BombeCam logs."
+    }
+  }
+}

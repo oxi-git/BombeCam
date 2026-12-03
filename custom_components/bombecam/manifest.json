@@ -1,0 +1,17 @@
+{
+  "domain": "bombecam",
+  "name": "BombeCam",
+  "codeowners": [
+    "@oxi-git"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "stream"
+  ],
+  "documentation": "https://github.com/oxi-git/BombeCam/blob/main/docs/technical/HA_INTEGRATION.md",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/oxi-git/BombeCam/issues",
+  "requirements": [],
+  "version": "0.4.0"
+}
