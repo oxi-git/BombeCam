@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           NEW="${{ steps.keys.outputs.digest }}"
+          gh label create osaio-keys --repo "$GITHUB_REPOSITORY" --color 1d76db --description "Osaio key rotation tracking" --force >/dev/null 2>&1 || true
           issue="$(gh issue list --repo "$GITHUB_REPOSITORY" --label osaio-keys --state all --json number --jq '.[0].number // empty')"
           marker="<!-- osaio-keys-digest: $NEW -->"
           if [ -z "$issue" ]; then
