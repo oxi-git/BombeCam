@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 — 2026-12-04
+
+**Add-on**
+- The add-on ships an icon and a clearer description in the add-on catalogue: it says in one line what the add-on does (Osaio cameras in Home Assistant: local streaming and recording, with the integration installed automatically) instead of the old internal wording. No functional change.
+
 ## 1.3.1 — 2026-12-04
 
 **Release fix**
