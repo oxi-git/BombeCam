@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 — 2026-12-04
+
+**Add-on**
+- The add-on documentation page was rewritten as a store page: what BombeCam is, what it does with your Osaio account and cameras, requirements, installation, configuration, the cloud-video firewall, troubleshooting and support links — replacing the previous internal-style document.
+
 ## 1.3.2 — 2026-12-04
 
 **Add-on**
