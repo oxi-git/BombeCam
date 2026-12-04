@@ -137,3 +137,61 @@ func TestRecordingsRetentionCleanup(t *testing.T) {
 		t.Errorf("recent segment must be kept: %v", err)
 	}
 }
+
+func TestRecordingsSummaryGroupsByHour(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "garage")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	names := []string{
+		"2026-11-13_10-00-05.mp4",
+		"2026-11-13_10-00-04.mp4",
+		"2026-11-13_11-00-00.mp4",
+	}
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(sub, n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setRecordingsRoot(root)
+	defer setRecordingsRoot("")
+
+	rr := httptest.NewRecorder()
+	handleRecordingsSummary(rr, httptest.NewRequest(http.MethodGet, "/api/v1/recordings/summary", nil), nil)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rr.Code, rr.Body.String())
+	}
+	var out struct {
+		Enabled bool `json:"enabled"`
+		Groups  []struct {
+			Stream   string          `json:"stream"`
+			Hour     string          `json:"hour"`
+			Count    int             `json:"count"`
+			Bytes    int64           `json:"bytes"`
+			Segments []recordingFile `json:"segments"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !out.Enabled {
+		t.Fatal("expected enabled")
+	}
+	if len(out.Groups) != 2 {
+		t.Fatalf("expected 2 hour groups, got %+v", out.Groups)
+	}
+	// Newest group first.
+	if out.Groups[0].Hour != "2026-11-13 11:00" || out.Groups[1].Hour != "2026-11-13 10:00" {
+		t.Fatalf("groups out of order or mislabelled: %q, %q", out.Groups[0].Hour, out.Groups[1].Hour)
+	}
+	ten := out.Groups[1]
+	if ten.Count != 2 || ten.Bytes != 2 || len(ten.Segments) != 2 {
+		t.Fatalf("unexpected 10:xx group: %+v", ten)
+	}
+	// Within a group, segments are newest first.
+	if ten.Segments[0].Name != "2026-11-13_10-00-05.mp4" {
+		t.Fatalf("segments not newest-first: %q", ten.Segments[0].Name)
+	}
+}

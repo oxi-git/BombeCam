@@ -2944,3 +2944,126 @@ body.admin-gate #privacy-badge {
 .brand-ver:empty {
   display: none;
 }
+
+/* Recordings (grouped by stream and hour) */
+.recordings-player-host {
+  margin-bottom: 12px;
+}
+.recordings-player-host[hidden] {
+  display: none;
+}
+.rec-player {
+  width: 100%;
+  max-height: 360px;
+  background: #000;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+.rec-camera {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 10px;
+  background-color: var(--bg-body);
+}
+.rec-camera-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.rec-camera-name {
+  font-weight: 700;
+  font-size: 15px;
+}
+.rec-camera-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.rec-camera-meta code {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.rec-group {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-top: 8px;
+  overflow: hidden;
+}
+.rec-group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  color: var(--text-main);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rec-group-head:hover {
+  background-color: rgba(59, 130, 246, 0.08);
+}
+.rec-group-when {
+  font-weight: 600;
+  min-width: 130px;
+}
+.rec-group-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rec-group-chevron {
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+.rec-group-open .rec-group-chevron {
+  transform: rotate(90deg);
+}
+.rec-group-body {
+  border-top: 1px solid var(--border-color);
+  padding: 10px 12px;
+}
+.rec-group-body[hidden] {
+  display: none;
+}
+.rec-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.rec-group-hint {
+  font-size: 12px;
+}
+.rec-segments {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.rec-segment {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+.rec-segment:nth-child(odd) {
+  background-color: rgba(148, 163, 184, 0.06);
+}
+.rec-segment-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.rec-segment-size {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

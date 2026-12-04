@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.3.3"
+version: "1.3.4"
 slug: bombecam
 description: "Osaio cameras in Home Assistant: local streaming and recording, with the integration installed automatically"
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md

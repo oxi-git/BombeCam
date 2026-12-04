@@ -386,6 +386,9 @@ func registerRecordingRoutes(mux *http.ServeMux, streamMgr *StreamManager) {
 	mux.HandleFunc("/api/v1/recordings", func(w http.ResponseWriter, r *http.Request) {
 		handleRecordings(w, r, streamMgr)
 	})
+	mux.HandleFunc("/api/v1/recordings/summary", func(w http.ResponseWriter, r *http.Request) {
+		handleRecordingsSummary(w, r, streamMgr)
+	})
 	mux.HandleFunc("/api/v1/recordings/download", func(w http.ResponseWriter, r *http.Request) {
 		handleRecordingDownload(w, r, streamMgr)
 	})

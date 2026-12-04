@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.4 — 2026-12-04
+
+**Gateway**
+- New `GET /api/v1/recordings/summary` endpoint: recordings grouped by camera and hour, with segment counts, total size and per-segment metadata. Recording downloads still go through `/api/v1/recordings/download`.
+
+**Web UI**
+- The Recordings tab now groups segments by camera and hour: one card per camera, collapsible hourly groups with segment count and total size, and a per-hour Play button that plays the hour as a continuous inline playlist. Individual segments can be played or downloaded from the expanded list.
+
 ## 1.3.3 — 2026-12-04
 
 **Add-on**

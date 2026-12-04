@@ -3189,14 +3189,132 @@ async function loadNVRSnippets() {
   }
 }
 
-// Recordings (Streams & ports tab). Lists and downloads recorded segments.
+// Recordings (Streams & ports tab). MediaMTX writes one fMP4 segment per
+// second, so the list is grouped by stream and hour; each group can be
+// expanded to see its segments, played inline as a continuous playlist, or
+// downloaded segment by segment.
+let recordingsGroups = [];
+let recordingsPlaylist = [];
+let recordingsPlayIndex = -1;
+
+function recordingEscapeHtml(v) {
+  return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function recordingCameraName(stream) {
+  const cams = state.enrolledCameras || [];
+  const hit = cams.find(c => (c.uuid || c.id) === stream || c.stream_name === stream);
+  return hit ? (hit.name || stream) : stream;
+}
+
+function recordingHourLabel(hour) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(hour || '');
+  if (!m) return hour || 'Unknown time';
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4]);
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + m[4] + ':00';
+}
+
+function recordingsVideoEl() {
+  let v = document.getElementById('recordings-player');
+  if (v) return v;
+  const host = document.getElementById('recordings-player-host');
+  if (!host) return null;
+  v = document.createElement('video');
+  v.id = 'recordings-player';
+  v.className = 'rec-player';
+  v.controls = true;
+  v.playsInline = true;
+  v.preload = 'metadata';
+  v.addEventListener('ended', () => {
+    if (recordingsPlayIndex >= 0 && recordingsPlayIndex < recordingsPlaylist.length - 1) {
+      recordingsPlayIndex += 1;
+      v.src = recordingsPlaylist[recordingsPlayIndex];
+      v.play().catch(() => {});
+    } else {
+      recordingsPlayIndex = -1;
+    }
+  });
+  v.addEventListener('error', () => {
+    const note = document.getElementById('recordings-player-note');
+    if (note) note.textContent = 'This segment cannot play in the browser. Download it instead.';
+    recordingsPlayIndex = -1;
+  });
+  host.appendChild(v);
+  return v;
+}
+
+function recordingsPlay(segments, startIndex) {
+  recordingsPlaylist = segments.map(s => '/api/v1/recordings/download?path=' + encodeURIComponent(s.path));
+  recordingsPlayIndex = startIndex || 0;
+  const v = recordingsVideoEl();
+  if (!v) return;
+  v.src = recordingsPlaylist[recordingsPlayIndex];
+  const host = document.getElementById('recordings-player-host');
+  if (host) host.hidden = false;
+  const note = document.getElementById('recordings-player-note');
+  if (note) note.textContent = '';
+  v.play().catch(() => {
+    if (note) note.textContent = 'Playback did not start. The segment may not be playable in this browser — download it instead.';
+  });
+}
+
+function renderRecordings(data) {
+  const list = document.getElementById('recordings-list');
+  if (!list) return;
+  const esc = recordingEscapeHtml;
+  const groups = (data.groups || []);
+  if (groups.length === 0) {
+    list.innerHTML = '<div class="text-muted">No recordings yet. They appear here while a camera streams.</div>';
+    return;
+  }
+  recordingsGroups = groups;
+  const byStream = new Map();
+  for (const g of groups) {
+    if (!byStream.has(g.stream)) byStream.set(g.stream, []);
+    byStream.get(g.stream).push(g);
+  }
+  const out = [];
+  for (const [stream, gs] of byStream) {
+    const totalBytes = gs.reduce((n, g) => n + (g.bytes || 0), 0);
+    const totalCount = gs.reduce((n, g) => n + g.count, 0);
+    out.push('<div class="rec-camera">');
+    out.push('<div class="rec-camera-head"><span class="rec-camera-name">' + esc(recordingCameraName(stream)) + '</span>'
+      + '<span class="rec-camera-meta">stream <code>' + esc(stream) + '</code> · ' + totalCount + ' segments · ' + esc(formatBytes(totalBytes)) + '</span></div>');
+    for (const g of gs) {
+      const gi = recordingsGroups.indexOf(g);
+      out.push('<div class="rec-group" data-group="' + gi + '">');
+      out.push('<button type="button" class="rec-group-head" data-action="toggle">'
+        + '<span class="rec-group-when">' + esc(recordingHourLabel(g.hour)) + '</span>'
+        + '<span class="rec-group-meta">' + g.count + ' segment' + (g.count === 1 ? '' : 's') + ' · ' + esc(formatBytes(g.bytes)) + '</span>'
+        + '<span class="rec-group-chevron">›</span>'
+        + '</button>');
+      out.push('<div class="rec-group-body" hidden>');
+      out.push('<div class="rec-group-actions"><button class="btn btn-secondary btn-sm" data-action="play">▶ Play ' + esc(recordingHourLabel(g.hour)) + '</button>'
+        + '<span class="text-muted rec-group-hint">Plays the hour as one playlist</span></div>');
+      out.push('<div class="rec-segments">');
+      for (let i = 0; i < g.segments.length; i++) {
+        const s = g.segments[i];
+        out.push('<div class="rec-segment">'
+          + '<span class="rec-segment-time">' + esc(s.name.replace(/\.mp4$/, '').slice(11).replace(/-/g, ':')) + '</span>'
+          + '<span class="rec-segment-size">' + esc(formatBytes(s.size)) + '</span>'
+          + '<button class="btn btn-secondary btn-sm" data-action="play-one" data-index="' + i + '">▶</button>'
+          + '<a class="btn btn-secondary btn-sm" href="/api/v1/recordings/download?path=' + encodeURIComponent(s.path) + '" download>↓</a>'
+          + '</div>');
+      }
+      out.push('</div></div></div>');
+    }
+    out.push('</div>');
+  }
+  list.innerHTML = out.join('');
+}
+
 async function loadRecordings() {
   const btn = document.getElementById('btn-refresh-recordings');
   const list = document.getElementById('recordings-list');
   if (!list) return;
   if (btn) btn.disabled = true;
   try {
-    const res = await apiRequest('/api/v1/recordings');
+    const res = await apiRequest('/api/v1/recordings/summary');
     if (!res.ok) {
       list.innerHTML = '<div class="text-muted">Could not load recordings.</div>';
       return;
@@ -3206,20 +3324,7 @@ async function loadRecordings() {
       list.innerHTML = '<div class="text-muted">' + (data.instruction || 'Recording is off.') + '</div>';
       return;
     }
-    const recs = data.recordings || [];
-    if (recs.length === 0) {
-      list.innerHTML = '<div class="text-muted">No recordings yet. They appear here while a camera streams.</div>';
-      return;
-    }
-    const rows = recs.map(r => {
-      const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      return '<div class="port-item">' +
-        '<span class="port-name">' + esc(r.stream) + '</span>' +
-        '<span class="port-desc">' + esc(r.name) + ' &middot; ' + (r.size || 0) + ' bytes</span>' +
-        '<a class="btn btn-secondary btn-sm" href="/api/v1/recordings/download?path=' + encodeURIComponent(r.path) + '">Download</a>' +
-        '</div>';
-    });
-    list.innerHTML = rows.join('');
+    renderRecordings(data);
   } catch (err) {
     console.warn('[recordings] load error:', err);
     list.innerHTML = '<div class="text-muted">Could not load recordings.</div>';
@@ -3761,6 +3866,32 @@ function setupEventListeners() {
   // NVR Snippets
   document.getElementById('btn-refresh-nvr')?.addEventListener('click', loadNVRSnippets);
   document.getElementById('btn-refresh-recordings')?.addEventListener('click', loadRecordings);
+  document.getElementById('recordings-list')?.addEventListener('click', (ev) => {
+    const btnEl = ev.target.closest('[data-action]');
+    if (!btnEl) return;
+    const groupEl = btnEl.closest('.rec-group');
+    const action = btnEl.dataset.action;
+    if (action === 'toggle' && groupEl) {
+      const body = groupEl.querySelector('.rec-group-body');
+      if (body) {
+        body.hidden = !body.hidden;
+        groupEl.classList.toggle('rec-group-open', !body.hidden);
+      }
+      return;
+    }
+    if (!groupEl) return;
+    const gi = Number(groupEl.dataset.group);
+    const group = recordingsGroups[gi];
+    if (!group) return;
+    // Play oldest segment first so an hour plays back in order.
+    const ordered = group.segments.slice().reverse();
+    if (action === 'play') {
+      recordingsPlay(ordered, 0);
+    } else if (action === 'play-one') {
+      const idx = Number(btnEl.dataset.index);
+      recordingsPlay(ordered, Number.isFinite(idx) ? group.segments.length - 1 - idx : 0);
+    }
+  });
   document.getElementById('btn-refresh-sdcard')?.addEventListener('click', loadSDCard);
   document.getElementById('btn-copy-frigate')?.addEventListener('click', e => {
     copyToClipboard(document.getElementById('snippet-frigate').textContent, e.currentTarget);

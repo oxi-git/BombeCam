@@ -20,7 +20,8 @@ import (
 //
 // There is no cloud or SD-card access here: recording captures what BombeCam
 // already streams, which is what the rest of this project can do with the
-// vendor cameras.
+// vendor cameras. /api/v1/recordings lists the raw segments;
+// /api/v1/recordings/summary groups them by stream and hour for the UI.
 
 var (
 	recordingsMu   sync.Mutex
@@ -189,6 +190,82 @@ func sizeOf(path string) int64 {
 		return info.Size()
 	}
 	return 0
+}
+
+// recordingGroup is one hour of segments of one stream, for the grouped view.
+type recordingGroup struct {
+	Stream   string          `json:"stream"`
+	Hour     string          `json:"hour"` // "2026-12-04 15:00", server-local time
+	Count    int             `json:"count"`
+	Bytes    int64           `json:"bytes"`
+	Segments []recordingFile `json:"segments"`
+}
+
+// recordingSegmentTime parses the MediaMTX segment name "2006-01-02_15-04-05.mp4".
+func recordingSegmentTime(name string) (time.Time, bool) {
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	t, err := time.ParseInLocation("2006-01-02_15-04-05", base, time.Local)
+	return t, err == nil
+}
+
+// handleRecordingsSummary serves GET /api/v1/recordings/summary: segments
+// grouped by stream and hour, newest first. Same gating as /api/v1/recordings.
+func handleRecordingsSummary(w http.ResponseWriter, r *http.Request, streamMgr *StreamManager) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		return
+	}
+	if recordingsDisabled() {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"enabled":     false,
+			"groups":      []recordingGroup{},
+			"instruction": "Recording is off. Start BombeCam with -recordings-dir <folder> (or BOMBECAM_RECORDINGS_DIR) to record streams to that folder.",
+		})
+		return
+	}
+	// listRecordings returns newest first, grouped insertion keeps that order.
+	type key struct{ stream, hour string }
+	groups := map[key]*recordingGroup{}
+	var order []key
+	for _, f := range listRecordings() {
+		hour := ""
+		if t, ok := recordingSegmentTime(f.Name); ok {
+			hour = t.Format("2006-01-02 15:00")
+		} else {
+			hour = "unknown"
+		}
+		k := key{f.Stream, hour}
+		g, ok := groups[k]
+		if !ok {
+			g = &recordingGroup{Stream: f.Stream, Hour: hour}
+			groups[k] = g
+			order = append(order, k)
+		}
+		g.Count++
+		g.Bytes += f.Size
+		g.Segments = append(g.Segments, f)
+	}
+	out := make([]recordingGroup, 0, len(order))
+	for _, k := range order {
+		out = append(out, *groups[k])
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Hour == out[j].Hour {
+			return out[i].Stream < out[j].Stream
+		}
+		if out[i].Hour == "unknown" {
+			return false
+		}
+		if out[j].Hour == "unknown" {
+			return true
+		}
+		return out[i].Hour > out[j].Hour
+	})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled":        true,
+		"retention_days": recordingsRetention(),
+		"groups":         out,
+	})
 }
 
 // handleRecordings serves GET /api/v1/recordings: the list of recorded
