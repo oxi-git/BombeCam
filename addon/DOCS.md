@@ -64,6 +64,8 @@ The add-on can keep the cameras on your network and stop them sending video to O
 2. In **Camera MACs** write `NAME=MAC`, for example `portoncino=A0:CA:4A:01:D2:75` (the camera's Wi-Fi MAC, not the Osaio ID).
 3. Save. The log prints `camera firewall starting for ...`.
 
+If **Camera MACs** is left empty the firewall does not start. If it was set once and is later cleared (for instance by a restore of the add-on options), the add-on falls back to the camera list saved in `/data/bombecam-net/state.json` instead of silently running without protection; the log says which cameras it used.
+
 The firewall loads `nftables` rules into the host's network namespace — that is why the add-on asks for `NET_ADMIN` and `NET_RAW`. The rules stay in the kernel across restarts, so cameras are never briefly unblocked. Disabling the option or uninstalling the add-on removes them. The **Firewall** page of the web UI shows whether the rules are applied and on which backend.
 
 ## Naming the add-on's web page

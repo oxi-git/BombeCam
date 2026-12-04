@@ -203,18 +203,29 @@ spawn gateway /usr/local/bin/bombecam-gateway
 # The local firewall is optional: without it the cameras keep reaching Osaio
 # for everything, and the gateway's Privacy tab reports no local backend.
 if [ "$LOCAL_FIREWALL" = "1" ]; then
-    if [ -z "$CAMERA_MAC" ]; then
-        echo "[addon] local_firewall is on but camera_mac is empty; not starting the firewall"
-    else
+    # The Supervisor rewrites options.json on every save, so an empty
+    # camera_mac does not always mean the user removed it. bombecam-net
+    # persists the cameras it last applied in its state file; if one is
+    # there we hand over to that instead of silently dropping the firewall.
+    if [ -z "$CAMERA_MAC" ] && tr -d ' \n' < /data/bombecam-net/state.json 2>/dev/null | grep -qE '"cameras":\["[^"]*([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}'; then
+        echo "[addon] camera_mac is empty; starting the firewall with the cameras saved in /data/bombecam-net"
+    elif [ -z "$CAMERA_MAC" ]; then
+        echo "[addon] local_firewall is on but camera_mac is empty and no saved camera list exists; not starting the firewall"
+    fi
+    if [ -n "$CAMERA_MAC" ] || tr -d ' \n' < /data/bombecam-net/state.json 2>/dev/null | grep -qE '"cameras":\["[^"]*([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}'; then
         export BOMBECAM_STATE_DIR=/data/bombecam-net
-        export CAMERA_MAC
+        [ -n "$CAMERA_MAC" ] && export CAMERA_MAC
         export BOMBECAM_NET_API_HOST=127.0.0.1
         export BOMBECAM_NET_API_PORT=8653
         if [ -n "$OSAIO_REGION" ]; then
             export BOMBECAM_REGION="$OSAIO_REGION"
         fi
         export BOMBECAM_BLOCK_STREAM_SETUP="$BLOCK_STREAM_SETUP"
-        echo "[addon] camera firewall starting for ${CAMERA_MAC}"
+        if [ -n "$CAMERA_MAC" ]; then
+            echo "[addon] camera firewall starting for ${CAMERA_MAC}"
+        else
+            echo "[addon] camera firewall starting from the saved camera list"
+        fi
         spawn firewall /usr/local/bin/bombecam-net daemon
     fi
 fi

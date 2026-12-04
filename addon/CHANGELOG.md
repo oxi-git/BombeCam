@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.5 — 2026-12-04
+
+**Add-on**
+- Camera firewall: when `local_firewall` is on but `camera_mac` is empty, the add-on now starts bombecam-net with the camera list persisted in `/data/bombecam-net/state.json` instead of silently leaving the firewall off; it only skips when no saved cameras exist. Documented in the add-on documentation.
+
+**Gateway**
+- Talk audio: the browser-to-camera voice path now encodes AAC at 48k and applies a 2x gain before encoding, so the camera speaker output is more clearly audible.
+
+**Web UI**
+- The settings toggles (night vision, status light, motion and sound detection) keep the last highlighted state when a readback fails or comes back empty, and the readback now refreshes every 10 seconds while the page is visible, so the active segment no longer looks unselected.
+
 ## 1.3.4 — 2026-12-04
 
 **Gateway**

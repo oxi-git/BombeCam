@@ -315,6 +315,9 @@ async function initApp() {
     setInterval(refreshSessionAndProfile, 5000),
     setInterval(decodedFrameWatchdog, 250),
     setInterval(viewerTick, 2000),
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && state.selectedCameraId) pollShadowTelemetry(state.selectedCameraId, true);
+    }, 10000),
   ];
 }
 
@@ -2104,6 +2107,10 @@ function selectedCameraObject() {
 
 function renderShadowTelemetry(reported) {
   if (!reported) return;
+  // A readback with no known keys (e.g. the camera didn't answer in time)
+  // must not clear the last highlighted state.
+  const known = ['IrLedMode', ...Object.values(ONOFF_KEYS)];
+  if (!known.some(k => reported[k] !== undefined)) return;
 
   const cam = selectedCameraObject();
   const caps = getCameraCapabilities(cam ? cam.model : '');

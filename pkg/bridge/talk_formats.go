@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/pion/rtp"
@@ -288,11 +289,15 @@ func talkFFmpegArgs(f TalkFormat, rate, relabel int) []string {
 			"-ar", "48000", "-ac", "1", "-page_duration", "20000",
 			"-flush_packets", "1", "-f", "ogg", "pipe:1")
 	default: // aac
+		filters := []string{}
 		if relabel > 0 {
-			in = append(in, "-af", fmt.Sprintf("asetrate=%d,aresample=%d", relabel, rate))
+			filters = append(filters, fmt.Sprintf("asetrate=%d,aresample=%d", relabel, rate))
 		}
+		// The camera speaker is quiet; give the voice a modest boost.
+		filters = append(filters, "volume=2.0")
+		in = append(in, "-af", strings.Join(filters, ","))
 		return append(in,
-			"-c:a", "aac", "-profile:a", "aac_low", "-b:a", "32k",
+			"-c:a", "aac", "-profile:a", "aac_low", "-b:a", "48k",
 			"-ar", fmt.Sprintf("%d", rate), "-ac", "1",
 			"-flush_packets", "1", "-f", "adts", "pipe:1")
 	}
