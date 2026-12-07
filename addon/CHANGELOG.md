@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6 — 2026-12-07
+
+**Add-on / camera firewall**
+- New option **Route the camera network to the LAN** (`host_lan_forwarding`, default off) for a Home Assistant OS box that routes a separate camera network: the add-on now renders, inside its own nftables transaction, the rules that let the camera network reach and be reached from the home LAN (the host's default-deny forward policy no longer blackholes it) and masquerades it out the default route. Cameras keep the Osaio-only internet access they get from the firewall; nothing else on the camera network gains a way out. The interface facing the camera network is detected from `camera_subnet`, and IPv4 forwarding is enabled automatically. The rules are re-applied on every add-on start, so they survive reboots. Requires `camera_subnet` to be set.
+
 ## 1.3.5 — 2026-12-04
 
 **Add-on**

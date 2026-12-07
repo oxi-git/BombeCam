@@ -66,6 +66,9 @@ configuration:
   block_stream_setup:
     name: Blocca anche l'avvio dello stream
     description: Impedisce alle telecamere di raggiungere il server di stream-setup di Osaio. Quasi tutte poi non riescono ad avviare lo stream locale, quindi lascialo spento se non sai che il tuo modello funziona lo stesso.
+  host_lan_forwarding:
+    name: Instrada la rete delle telecamere verso la LAN
+    description: Attivalo quando questa macchina è il router della sottorete delle telecamere (per esempio Home Assistant OS su un Wi-Fi IoT separato). La rete delle telecamere continua a parlare con la LAN e le telecamere mantengono le connessioni in uscita, ma tutto il resto dalla rete delle telecamere verso internet resta bloccato. Richiede che Sottorete delle telecamere sia impostata. L'interfaccia verso la rete delle telecamere viene rilevata dalla sottorete.
   lan_ip:
     name: Indirizzo per gli altri dispositivi
     description: L'indirizzo LAN di questa macchina, per esempio 192.168.1.12. I link agli stream dati a Home Assistant e agli NVR lo usano. Vuoto li lascia su 127.0.0.1, raggiungibile solo da questa macchina.

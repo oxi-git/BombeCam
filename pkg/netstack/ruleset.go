@@ -33,6 +33,11 @@ type RulesetConfig struct {
 	EnableMasq   bool
 	WANInterface string
 	CameraSubnet string
+	// Optional LAN pass-through: let the camera network reach (and be reached
+	// from) the rest of the LAN while the internet stays filtered. Implies
+	// this box routes the camera subnet.
+	LANForwarding   bool
+	CameraInterface string
 	// Resolver looks up the allowlisted host names. Defaults to DefaultResolver.
 	Resolver func(ctx context.Context, host string) ([]net.IP, error)
 }
@@ -96,6 +101,8 @@ func NewRulesetManager(cfg RulesetConfig) (*RulesetManager, error) {
 	rcfg.EnableMasq = cfg.EnableMasq
 	rcfg.WANInterface = cfg.WANInterface
 	rcfg.CameraSubnet = cfg.CameraSubnet
+	rcfg.LANForwarding = cfg.LANForwarding
+	rcfg.CameraInterface = cfg.CameraInterface
 	r, err := nftables.NewRenderer(rcfg)
 	if err != nil {
 		return nil, err

@@ -52,6 +52,7 @@ All options can be changed after installation; the add-on re-reads them on start
 | Camera MACs | `NAME=MAC` pairs for the firewall, e.g. `front door=AA:BB:CC:DD:EE:FF`. |
 | Osaio region (firewall) | Which Osaio servers the firewall lets through. Empty = default region. |
 | Also block stream setup | Blocks Osaio's stream-setup server too; most cameras then cannot start even local streams. Leave off. |
+| Route the camera network to the LAN | For a Home Assistant OS box that is the router for a separate camera Wi-Fi: the camera network reaches the LAN and its own internet connections stay masqueraded, while everything else to the internet stays blocked. Needs **Camera subnet** set; the interface facing the camera network is detected from it. |
 | Address for other devices | LAN address of this host (e.g. `192.168.1.12`) used in stream URLs handed to other devices. Empty = `127.0.0.1`. |
 | Extra hostnames | Comma-separated extra names the gateway answers to (e.g. `bombecam.home.arpa`). |
 | Install the Home Assistant integration | Copy the integration into `custom_components` on every start. Leave on unless you manage it via HACS. |
@@ -67,6 +68,17 @@ The add-on can keep the cameras on your network and stop them sending video to O
 If **Camera MACs** is left empty the firewall does not start. If it was set once and is later cleared (for instance by a restore of the add-on options), the add-on falls back to the camera list saved in `/data/bombecam-net/state.json` instead of silently running without protection; the log says which cameras it used.
 
 The firewall loads `nftables` rules into the host's network namespace — that is why the add-on asks for `NET_ADMIN` and `NET_RAW`. The rules stay in the kernel across restarts, so cameras are never briefly unblocked. Disabling the option or uninstalling the add-on removes them. The **Firewall** page of the web UI shows whether the rules are applied and on which backend.
+
+### Home Assistant as the camera network's router
+
+If the cameras live on their own Wi-Fi/VLAN and this Home Assistant OS machine routes it (for example a separate IoT access point whose gateway is Home Assistant), two extra things are needed and both are one option: **Route the camera network to the LAN** (`host_lan_forwarding`). Enable it together with **Camera subnet** (for example `192.168.99.0/24`); the interface facing the camera network is detected from the subnet. With it on, the add-on renders, alongside its usual rules:
+
+- an allow rule set so the camera network reaches the home LAN (and is reached from it), and
+- return-path NAT (masquerade) out the default-route interface, so the cameras can use the Osaio's allowlisted servers,
+
+and forces IPv4 forwarding on in the kernel. Both survive add-on and host reboots; they are part of the same nftables transaction the firewall re-applies on every start.
+
+Everything not allowlisted stays dropped: the camera network is not given a route to the internet, it only reaches the Osaio servers the firewall allows, and devices on it cannot reach anywhere else. Without this option the cameras cannot be reached from the LAN at all — that is the default, and it is wrong for a host that routes the camera subnet.
 
 ## Naming the add-on's web page
 

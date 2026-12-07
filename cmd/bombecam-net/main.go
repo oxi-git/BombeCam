@@ -100,8 +100,46 @@ func yesNo(b bool) string {
 	return "no"
 }
 
+// findCameraInterface returns the name and first address of the interface
+// whose subnet contains subnet, or "" when no interface matches. Used when
+// CAMERA_VLAN_IF is unset but CAMERA_SUBNET is set, so the camera subnet is
+// matched to its interface instead of guessing the first one that is up.
+func findCameraInterface(subnet string) (string, string) {
+	_, camNet, err := net.ParseCIDR(subnet)
+	if err != nil {
+		return "", ""
+	}
+	ifaces, err := netstack.GetDefaultDiscovery().ListInterfaces()
+	if err != nil {
+		return "", ""
+	}
+	for _, ifc := range ifaces {
+		if !ifc.IsUp || ifc.IsLoopback {
+			continue
+		}
+		for _, s := range ifc.Subnets {
+			if s.Contains(camNet.IP) {
+				addr := ""
+				if len(ifc.IPs) > 0 {
+					addr = ifc.IPs[0].String()
+				}
+				return ifc.Name, addr
+			}
+		}
+	}
+	return "", ""
+}
+
 // resolveNetworkParams fills in the optional NAT parameters from the host.
 func resolveNetworkParams(cameraIf, cameraSubnet, gatewayIP, wanIf *string) {
+	if *cameraIf == "" && *cameraSubnet != "" {
+		if name, addr := findCameraInterface(*cameraSubnet); name != "" {
+			*cameraIf = name
+			if *gatewayIP == "" {
+				*gatewayIP = addr
+			}
+		}
+	}
 	if *cameraIf == "" || *cameraSubnet == "" || *gatewayIP == "" {
 		if ifaces, err := netstack.GetDefaultDiscovery().ListInterfaces(); err == nil {
 			for _, ifc := range ifaces {
@@ -134,6 +172,7 @@ type options struct {
 	blockSetup   bool
 	region       string
 	masq         bool
+	lanFwd       bool
 	cameraIf     string
 	cameraSubnet string
 	gatewayIP    string
@@ -158,6 +197,7 @@ func main() {
 	fs.BoolVar(&o.blockSetup, "block-stream-setup", os.Getenv("BOMBECAM_BLOCK_STREAM_SETUP") == "1", "also block Osaio's stream-setup server (may stop BombeCam starting local streams)")
 	fs.StringVar(&o.region, "region", getEnvOrDefault("BOMBECAM_REGION", string(policy.DefaultRegion)), `Osaio region: "us" or "eu"`)
 	fs.BoolVar(&o.masq, "masquerade", os.Getenv("BOMBECAM_MASQUERADE") == "1", "also add return-path NAT (only if this box routes the camera subnet and has no NAT of its own)")
+	fs.BoolVar(&o.lanFwd, "lan-forwarding", os.Getenv("BOMBECAM_HOST_LAN_FORWARDING") == "1", "let the camera network reach the rest of the LAN (and be reached from it) while internet stays filtered (only if this box routes the camera subnet)")
 	fs.StringVar(&o.cameraIf, "camera-if", getEnvOrDefault("CAMERA_VLAN_IF", ""), "camera network interface (NAT only)")
 	fs.StringVar(&o.cameraSubnet, "camera-subnet", getEnvOrDefault("CAMERA_SUBNET", ""), "camera subnet CIDR (NAT only)")
 	fs.StringVar(&o.gatewayIP, "gateway-ip", getEnvOrDefault("CAMERA_GATEWAY_IP", ""), "router address on the camera network (NTP responder bind)")
@@ -277,6 +317,8 @@ Flags:
   --region              Osaio region for the allowlist: "us" (default) or "eu" (also BOMBECAM_REGION)
   --state-dir           persistent state directory (default /var/lib/bombecam)
   --masquerade          add return-path NAT (only for a box that routes the camera subnet without NAT of its own)
+  --lan-forwarding      let the camera network reach the LAN and be reached from it (the box is the camera network's router)
+  --camera-if           interface facing the camera network (default: the interface whose subnet matches --camera-subnet)
   --api-host/--api-port local REST API (default 127.0.0.1:8653)`)
 }
 
@@ -288,6 +330,8 @@ func managerConfig(o options) netstack.RulesetConfig {
 		EnableMasq:       o.masq,
 		WANInterface:     o.wanIf,
 		CameraSubnet:     o.cameraSubnet,
+		LANForwarding:    o.lanFwd && o.cameraIf != "",
+		CameraInterface:  o.cameraIf,
 	}
 }
 
@@ -566,6 +610,16 @@ func runDaemon(o options) {
 	if merr != nil {
 		fmt.Fprintf(os.Stderr, "[!] %v\n", merr)
 		os.Exit(1)
+	}
+	if o.lanFwd {
+		if cfg.LANForwarding {
+			fmt.Printf("[+] LAN forwarding for the camera network on %s (source: camera_subnet)\n", cfg.CameraInterface)
+			if err := netstack.NewNATManager(cfg.CameraInterface, cfg.CameraSubnet, cfg.WANInterface).EnableIPForwarding(); err != nil {
+				fmt.Printf("[-] could not enable IPv4 forwarding: %v (the camera network cannot reach the LAN until it is on)\n", err)
+			}
+		} else {
+			fmt.Printf("[-] LAN forwarding requested but no interface matches camera_subnet %q; continuing without it. Set CAMERA_VLAN_IF to the interface facing the camera network.\n", o.cameraSubnet)
+		}
 	}
 	fmt.Printf("[+] BombeCam camera firewall daemon. Saved setting: Block cloud video = %s (%s)\n", yesNo(block), state.Status)
 	if state.Notes != "" {

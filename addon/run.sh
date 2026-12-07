@@ -65,6 +65,7 @@ LOCAL_FIREWALL="$(json_bool local_firewall false)"
 CAMERA_MAC="$(json_option camera_mac "")"
 OSAIO_REGION="$(json_option region "")"
 BLOCK_STREAM_SETUP="$(json_bool block_stream_setup false)"
+HOST_LAN_FORWARDING="$(json_bool host_lan_forwarding false)"
 LAN_IP="$(json_option lan_ip "")"
 ALLOWED_HOSTS="$(json_option allowed_hosts "")"
 INSTALL_INTEGRATION="$(json_bool install_integration true)"
@@ -221,6 +222,18 @@ if [ "$LOCAL_FIREWALL" = "1" ]; then
             export BOMBECAM_REGION="$OSAIO_REGION"
         fi
         export BOMBECAM_BLOCK_STREAM_SETUP="$BLOCK_STREAM_SETUP"
+        if [ "$HOST_LAN_FORWARDING" = "1" ]; then
+            if [ -z "$CAMERA_SUBNET" ]; then
+                echo "[addon] host_lan_forwarding is on but camera_subnet is empty; the firewall will block cloud video but the camera network will not be forwarded to the LAN"
+            else
+                # The camera network reaches the LAN and the return path is
+                # masqueraded out the WAN interface; the camera -> internet
+                # path stays filtered to the Osaio allowlist by bombecam-net.
+                export BOMBECAM_HOST_LAN_FORWARDING=1
+                export BOMBECAM_MASQUERADE=1
+                echo "[addon] camera network will be forwarded to the LAN and masqueraded out the default route"
+            fi
+        fi
         if [ -n "$CAMERA_MAC" ]; then
             echo "[addon] camera firewall starting for ${CAMERA_MAC}"
         else

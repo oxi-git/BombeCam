@@ -43,6 +43,11 @@ var nftKeywords = map[string]bool{
 // routes the camera network itself. OpenWrt routers already masquerade.
 const NATTableName = "bombecam_nat"
 
+// LANTableName is the optional table that lets the camera network reach the
+// rest of the home LAN (and vice versa) while the internet stays filtered.
+// It lives in its own table so it survives "Block cloud video = no".
+const LANTableName = "bombecam_lan"
+
 // Config specifies target system parameters.
 type Config struct {
 	TableName string // default "bombecam"
@@ -53,6 +58,12 @@ type Config struct {
 	EnableMasq   bool
 	WANInterface string
 	CameraSubnet string
+	// LANForwarding lets the camera network talk to the rest of the LAN
+	// through the interface that faces it. For a box (like a Home Assistant
+	// host) that is the camera network's router and drops forwarded traffic
+	// by default.
+	LANForwarding   bool
+	CameraInterface string
 }
 
 // DefaultConfig returns the defaults.
@@ -109,6 +120,11 @@ func NewRenderer(cfg Config) (*Renderer, error) {
 	if nftKeywords[cfg.TableName] || !identRe.MatchString(cfg.TableName) {
 		return nil, fmt.Errorf("invalid table name %q: reserved or malformed", cfg.TableName)
 	}
+	if cfg.LANForwarding {
+		if !ifaceRe.MatchString(cfg.CameraInterface) {
+			return nil, fmt.Errorf("LAN forwarding enabled but camera interface %q is invalid", cfg.CameraInterface)
+		}
+	}
 	if cfg.EnableMasq {
 		if !ifaceRe.MatchString(cfg.WANInterface) {
 			return nil, fmt.Errorf("NAT enabled but WAN interface %q is invalid", cfg.WANInterface)
@@ -157,6 +173,10 @@ func (r *Renderer) Compile(doc *policy.Document, resolved map[string][]net.IP) (
 		p("table ip %s", NATTableName)
 		p("delete table ip %s", NATTableName)
 	}
+	if r.cfg.LANForwarding {
+		p("table inet %s", LANTableName)
+		p("delete table inet %s", LANTableName)
+	}
 
 	if doc.BlockCloudVideo {
 		p("")
@@ -170,6 +190,19 @@ func (r *Renderer) Compile(doc *policy.Document, resolved map[string][]net.IP) (
 		p("\tchain postrouting {")
 		p("\t\ttype nat hook postrouting priority srcnat; policy accept;")
 		p("\t\toifname \"%s\" ip saddr %s counter masquerade", r.cfg.WANInterface, r.cfg.CameraSubnet)
+		p("\t}")
+		p("}")
+	}
+	if r.cfg.LANForwarding {
+		p("")
+		p("# The camera network can reach the home LAN and be reached from it.")
+		p("# Rendered even with Block cloud video off: the firewall is the router")
+		p("# for this subnet, so without these accepts nothing forwards at all.")
+		p("table inet %s {", LANTableName)
+		p("\tchain forward {")
+		p("\t\ttype filter hook forward priority filter - 6; policy accept;")
+		p("\t\tiifname \"%s\" ip daddr { %s } accept comment \"camera network to LAN\"", r.cfg.CameraInterface, strings.Join(doc.LocalCIDRs, ", "))
+		p("\t\toifname \"%s\" ip daddr { %s } accept comment \"LAN to camera network\"", r.cfg.CameraInterface, strings.Join(doc.LocalCIDRs, ", "))
 		p("\t}")
 		p("}")
 	}

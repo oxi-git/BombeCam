@@ -1,5 +1,5 @@
 name: BombeCam
-version: "1.3.5"
+version: "1.3.6"
 slug: bombecam
 description: "Osaio cameras in Home Assistant: local streaming and recording, with the integration installed automatically"
 url: https://github.com/oxi-git/BombeCam/blob/main/addon/DOCS.md
@@ -51,6 +51,7 @@ options:
   camera_mac: ""
   region: ""
   block_stream_setup: false
+  host_lan_forwarding: false
   lan_ip: ""
   allowed_hosts: ""
   install_integration: true
@@ -80,6 +81,7 @@ schema:
   camera_mac: str
   region: list(|us|eu)
   block_stream_setup: bool
+  host_lan_forwarding: bool
   lan_ip: str
   allowed_hosts: str
   install_integration: bool

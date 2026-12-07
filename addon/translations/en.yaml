@@ -66,6 +66,9 @@ configuration:
   block_stream_setup:
     name: Also block stream setup
     description: Stops the cameras reaching Osaio's stream-setup server. Most cameras then fail to start a local stream, so leave it off unless you know your model works without it.
+  host_lan_forwarding:
+    name: Route the camera network to the LAN
+    description: Turn on when this machine is the camera subnet's router (for example Home Assistant OS on a separate IoT Wi-Fi). The camera network keeps talking to the LAN and the cameras keep their outbound connections, but everything else from the camera network to the internet stays blocked. Needs Camera subnet to be set. The interface facing the camera network is detected from the subnet.
   lan_ip:
     name: Address for other devices
     description: The machine's LAN address, for example 192.168.1.12. Stream links handed to Home Assistant and NVRs use it. Empty keeps them on 127.0.0.1, which only this machine can reach.

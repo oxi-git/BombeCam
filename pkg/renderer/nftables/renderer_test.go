@@ -121,6 +121,74 @@ func TestUnresolvedHostFailsClosed(t *testing.T) {
 	}
 }
 
+func TestLanForwardingRuleset(t *testing.T) {
+	doc, err := policy.Compile(cams, policy.Setting{BlockCloudVideo: true}, policy.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := DefaultConfig()
+	cfg.LANForwarding = true
+	cfg.CameraInterface = "wlp0s16"
+	cfg.EnableMasq = true
+	cfg.WANInterface = "enp0s18"
+	cfg.CameraSubnet = "192.168.99.0/24"
+	r, err := NewRenderer(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := r.Compile(doc, resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		"table inet bombecam_lan",
+		"delete table inet bombecam_lan",
+		`iifname "wlp0s16" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } accept`,
+		`oifname "wlp0s16" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } accept`,
+		"filter - 6",
+		`oifname "enp0s18" ip saddr 192.168.99.0/24 counter masquerade`,
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("ruleset missing %q\n%s", s, out)
+		}
+	}
+}
+
+func TestLanForwardingRendersWithoutBlock(t *testing.T) {
+	doc, err := policy.Compile(cams, policy.Setting{BlockCloudVideo: false}, policy.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := DefaultConfig()
+	cfg.LANForwarding = true
+	cfg.CameraInterface = "wlp0s16"
+	r, err := NewRenderer(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := r.Compile(doc, resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "table inet bombecam_lan") {
+		t.Error("LAN forwarding table missing when cloud video is not blocked")
+	}
+	if strings.Contains(out, "camera_out") {
+		t.Error("block chain rendered although blocking is off")
+	}
+}
+
+func TestLanForwardingValidation(t *testing.T) {
+	for _, cfg := range []Config{
+		{TableName: "t", LANForwarding: true, CameraInterface: ""},
+		{TableName: "t", LANForwarding: true, CameraInterface: `wlp"; flush ruleset`},
+	} {
+		if _, err := NewRenderer(cfg); err == nil {
+			t.Errorf("config %+v accepted", cfg)
+		}
+	}
+}
+
 func TestConfigValidation(t *testing.T) {
 	for _, cfg := range []Config{
 		{TableName: "counter"},
